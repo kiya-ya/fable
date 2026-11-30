@@ -134,6 +134,7 @@ db_exec('''INSERT INTO team_detail (team_id, form_date, hall_name, sister_uid, s
 import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app import check_sister_conflict as _csc  # noqa
+from app import auto_unbind_expired_trainers as _expire, reward_window_status as _rws  # noqa
 from db import get_db as _gdb  # noqa
 _conn = _gdb()
 ok1 = _csc(_conn, '80001', '90001')
@@ -144,6 +145,14 @@ db_exec("DELETE FROM team_detail WHERE snapshot_date=?", (SNAP,))
 ok3 = _csc(_conn, '80001', '90001')
 check('无姐妹团记录允许绑定', ok3[0] is True, str(ok3))
 _conn.close()
+
+print('== 自动解散周期边界 ==')
+_fixed_bound = '2026-10-01 12:00:00'
+_fixed_start, _fixed_end = expected_window(_fixed_bound)
+check('奖励期开始前一秒仍未开始', _rws(_fixed_bound, _fixed_start - timedelta(seconds=1))[2] == 'not_started')
+check('4周窗口最后一秒仍保留绑定', _rws(_fixed_bound, _fixed_end - timedelta(seconds=1))[2] == 'in_window')
+check('第5周周一00:00整即到期', _rws(_fixed_bound, _fixed_end)[2] == 'expired')
+
 for uid in ('90011', '90012', '90013', '90014', '90006', '90007'):
     for t in requests.get(f'{B}/api/trainers', params={'role': 'all', 'kw': uid}).json()['items']:
         if t['uid'] == uid:
@@ -372,6 +381,33 @@ check('有同类型生效绑定时恢复 409', r.status_code == 409, f'got {r.st
 db_exec("UPDATE bindings SET unbound_at=CURRENT_TIMESTAMP WHERE trainee_id=? AND note='冲突测试'", (te_a,))
 r = requests.post(f'{B}/api/bindings/{bid_restore}/restore')
 check('解掉冲突后可恢复', r.ok, r.text)
+
+print('== 第5周自动解散与历史保护 ==')
+_conn = _gdb()
+_in_window_result = _expire(_conn, [bid_restore])
+_conn.close()
+check('4周奖励期内不自动解散', not _in_window_result
+      and db_one('SELECT unbound_at IS NULL FROM bindings WHERE id=?', (bid_restore,))[0] == 1)
+_original_bound = db_one('SELECT bound_at FROM bindings WHERE id=?', (bid_restore,))[0]
+_sister_bound = db_one('SELECT bound_at FROM bindings WHERE id=?', (sis_bid,))[0]
+_expired_bound = (datetime.utcnow() - timedelta(days=60)).strftime('%Y-%m-%d %H:%M:%S')
+db_exec('UPDATE bindings SET bound_at=? WHERE id IN (?,?)', (_expired_bound, bid_restore, sis_bid))
+_rewards_before = db_one("SELECT COUNT(*), COALESCE(SUM(status='granted'),0) FROM reward_grants WHERE binding_id=?", (bid_restore,))
+_conn = _gdb()
+_expired_result = _expire(_conn, [bid_restore, sis_bid])
+_conn.close()
+check('第5周培训师绑定自动解散并记录原因', len(_expired_result) == 1
+      and _expired_result[0]['binding_id'] == bid_restore
+      and '4周带教周期' in db_one('SELECT note FROM bindings WHERE id=?', (bid_restore,))[0])
+check('姐妹团到期也不自动解散', db_one('SELECT unbound_at IS NULL FROM bindings WHERE id=?', (sis_bid,))[0] == 1)
+check('到期自动解散不改动奖励历史',
+      db_one("SELECT COUNT(*), COALESCE(SUM(status='granted'),0) FROM reward_grants WHERE binding_id=?", (bid_restore,)) == _rewards_before)
+r = requests.post(f'{B}/api/bindings/{bid_restore}/restore')
+db_exec('UPDATE bindings SET bound_at=? WHERE id=?', (_original_bound, bid_restore))
+db_exec('UPDATE bindings SET bound_at=? WHERE id=?', (_sister_bound, sis_bid))
+check('到期自动解散可恢复且保留操作日志', r.ok
+      and db_one('SELECT unbound_at IS NULL FROM bindings WHERE id=?', (bid_restore,))[0] == 1
+      and db_one("SELECT COUNT(*) FROM operation_log WHERE action='auto_unbind_expired' AND trainee_uid='80001'")[0] >= 1, r.text)
 
 print('== 奖励周数（grant-week / set-remaining） ==')
 # 甲的窗口已在窗口内（前面改过 bound_at）

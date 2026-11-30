@@ -942,8 +942,8 @@ def get_effective_levels(conn, uids):
 
 
 def judge_retained(data):
-    """留存判定：排档所属大厅 + 当周队长等级 均为空 → 未留存（可判团队解散）
-    （权限所属大厅有滞后，不参与判定）空值口径：None / '' / '-'"""
+    """留存观察：排档大厅与当周等级均为空需人工跟进，不触发周期内自动解散。
+    权限大厅有滞后，不参与判定；空值口径为 None / '' / '-'"""
     if not data.get('found'):
         return None
     def empty(v):
@@ -1123,10 +1123,10 @@ def reward_window(bound_at_str):
     return start, end
 
 
-def reward_window_status(bound_at_str):
+def reward_window_status(bound_at_str, now=None):
     """返回 (start, end, status)，status: not_started / in_window / expired"""
     start, end = reward_window(bound_at_str)
-    now = datetime.now()
+    now = now or datetime.now()
     if now < start:
         return start, end, 'not_started'
     if now >= end:
@@ -2484,7 +2484,9 @@ def dashboard_summary():
             continue
         # 解散原因归类（从备注解析）
         note = b['note'] or ''
-        if '系统判定解散：留存字段为空' in note:
+        if '自动解散：4周带教周期' in note:
+            reason = '自动解散（4周周期结束）'
+        elif '系统判定解散：留存字段为空' in note:
             reason = '妹妹未留存（系统）'
         elif '系统判定解散：培训师未留存' in note:
             reason = '培训师未留存（系统）'
@@ -3111,7 +3113,7 @@ def refresh_trainee(tid):
                nickname=COALESCE(NULLIF(?, ''), nickname), updated_at=CURRENT_TIMESTAMP WHERE id=?""",
             (hall, nick, tid))
     retained, prev = record_trainee_query(conn, t['uid'], r, r_last)
-    # 妹妹不再由系统自动解散（由用户自行解散）
+    # 单人刷新只更新数据；周期到期解散由全量刷新统一处理
     sync_pending_rewards(conn, tid)
     conn.commit()
     conn.close()
@@ -3196,7 +3198,7 @@ def uid_query():
         retained = judge_retained(week_data)
         payload['retention'] = {
             'retained': retained,
-            'msg': '留存正常' if retained else '未留存：排档大厅 / 当周等级均为空，可判定团队解散',
+            'msg': '留存正常' if retained else '活跃待观察：排档大厅 / 当周等级均为空，仅供人工跟进，4周内不自动解散',
         }
     ecology_error = ''
     try:
@@ -3260,9 +3262,9 @@ def uid_lookup():
 
 @app.post('/api/admin/refresh-all-trainees')
 def refresh_all_trainees_api():
-    """手动触发：刷新全部生效绑定学员的当周等级（名额/奖励判定用）"""
-    queried, errors = refresh_all_bound_trainees()
-    return ok({'queried': len(queried), 'errors': errors})
+    """手动全量刷新：先解散已到第5周的培训师绑定，再刷新其余人员"""
+    queried, errors, auto_unbound = refresh_all_bound_trainees()
+    return ok({'queried': len(queried), 'errors': errors, 'auto_unbound': auto_unbound})
 
 
 # ────────────────────────────────────────────── 生态分（队长生态管理）
@@ -3564,10 +3566,47 @@ WEEKLY_REFRESH_HOUR = 9      # 09:00 后执行
 WEEKLY_REFRESH_STATE = os.path.join(PROJECT_ROOT, 'data', 'weekly_refresh_status.json')
 
 
+def auto_unbind_expired_trainers(conn, binding_ids=None, now=None):
+    """按本地绑定时间解散已到第5周的培训师绑定；binding_ids 用于限定处理范围"""
+    params = []
+    id_filter = ''
+    if binding_ids is not None:
+        binding_ids = list(binding_ids)
+        if not binding_ids:
+            return []
+        id_filter = ' AND b.id IN ({})'.format(','.join('?' * len(binding_ids)))
+        params.extend(binding_ids)
+    rows = conn.execute(
+        '''SELECT b.id AS binding_id, b.*, tr.uid AS side_uid, te.uid AS trainee_uid
+           FROM bindings b JOIN trainers tr ON tr.id=b.trainer_id
+           JOIN trainees te ON te.id=b.trainee_id
+           WHERE b.bind_type='trainer' AND b.unbound_at IS NULL''' + id_filter, params).fetchall()
+    now = now or datetime.now()
+    expired = []
+    for b in rows:
+        start, end, status = reward_window_status(b['bound_at'], now)
+        if status != 'expired':
+            continue
+        reason = f'自动解散：4周带教周期已于{end:%Y-%m-%d}结束'
+        note = (b['note'] or '') + ('；' if b['note'] else '') + reason
+        cur = conn.execute(
+            'UPDATE bindings SET unbound_at=CURRENT_TIMESTAMP, note=? WHERE id=? AND unbound_at IS NULL',
+            (note, b['binding_id']))
+        if cur.rowcount == 1:
+            expired.append({'binding_id': b['binding_id'], 'uid': b['trainee_uid'],
+                            'side_uid': b['side_uid'], 'bind_type': b['bind_type'], 'reason': reason})
+    conn.commit()
+    for b in expired:
+        log_operation('system', None, 'auto_unbind_expired', b['bind_type'],
+                      b['side_uid'], b['uid'], b['reason'])
+    return expired
+
+
 @serialized_query
 def refresh_all_bound_trainees():
-    """逐个实时查询所有生效绑定的学员+侧方（培训师/姐姐），落库当月等级、留存并重算奖励"""
+    """先解散到期培训师绑定，再刷新其余生效绑定人员的等级与奖励"""
     conn = get_db()
+    auto_unbound = auto_unbind_expired_trainers(conn)
     rows = conn.execute(
         '''SELECT DISTINCT t.id AS trainee_id, t.uid, t.nickname
            FROM bindings b JOIN trainees t ON t.id = b.trainee_id
@@ -3641,7 +3680,7 @@ def refresh_all_bound_trainees():
             else:
                 errors.append({'uid': b['uid'], 'nickname': b['nickname'], 'msg': r.get('msg', '未查到数据')})
             conn.close()
-    return queried, errors
+    return queried, errors, auto_unbound
 
 
 def _weekly_refresh_loop():
@@ -3659,14 +3698,15 @@ def _weekly_refresh_loop():
                     pass
                 if state.get('last_week') != week_key:
                     print(f'[WeeklyRefresh] 开始本周({week_key})学员刷新…', flush=True)
-                    queried, errors = refresh_all_bound_trainees()
+                    queried, errors, auto_unbound = refresh_all_bound_trainees()
                     print(f'[WeeklyRefresh] 开始同步毕业妹妹本周与上周数据…', flush=True)
                     from member_weekly_sync import sync as sync_member_weekly
                     sync_member_weekly(weeks=2)
                     with open(WEEKLY_REFRESH_STATE, 'w', encoding='utf-8') as f:
                         json.dump({'last_week': week_key, 'ran_at': now.strftime('%Y-%m-%d %H:%M:%S'),
-                                   'queried': len(queried), 'errors': len(errors)}, f, ensure_ascii=False)
-                    print(f'[WeeklyRefresh] 完成: {len(queried)} 人, 失败 {len(errors)}', flush=True)
+                                   'queried': len(queried), 'errors': len(errors),
+                                   'auto_unbound': len(auto_unbound)}, f, ensure_ascii=False)
+                    print(f'[WeeklyRefresh] 完成: {len(queried)} 人, 失败 {len(errors)}, 到期解散 {len(auto_unbound)} 条', flush=True)
         except Exception as e:
             print(f'[WeeklyRefresh-ERROR] {e}', flush=True)
         time.sleep(1800)

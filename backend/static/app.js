@@ -795,7 +795,7 @@ async function loadBindings(page) {
         ? '<span class="muted">未查询</span>'
         : b.retained
           ? '<span class="tag active">留存</span>'
-          : '<span class="tag over">疑似解散</span>';
+          : '<span class="tag over" title="仅作人工跟进参考，4周带教周期内不自动解散">活跃待观察</span>';
       const prot = (b.protection_end || '').trim();
       let protHtml = '<span class="muted">未查询</span>';
       if (prot && prot !== '-') {
@@ -919,12 +919,8 @@ async function refreshTraineeRow(traineeId, btn) {
   btn.textContent = '…';
   try {
     const r = await api(`/api/trainees/${traineeId}/refresh`, { method: 'POST' });
-    if (r.dissolved) {
-      toast('该妹妹留存字段为空，已自动解散绑定', true);
-    } else {
-      const info = r.info;
-      toast(`已刷新：${info.hall_name || '大厅为空'}${info.week_level ? ` / ${info.week_level}` : ''}${r.retained === false ? ' / 疑似解散（首次为空不自动解散）' : ''}`);
-    }
+    const info = r.info;
+    toast(`已刷新：${info.hall_name || '大厅为空'}${info.week_level ? ` / ${info.week_level}` : ''}${r.retained === false ? ' / 活跃待观察（4周内不自动解散）' : ''}`);
     loadBindingsTab();
   } catch (e) {
     toast(e.message, true);
@@ -940,7 +936,7 @@ $('#bindings-refresh').addEventListener('click', async (e) => {
   btn.textContent = '刷新中…';
   try {
     const r = await api('/api/admin/refresh-all-trainees', { method: 'POST' });
-    toast(`已刷新 ${r.queried} 人${r.errors.length ? `，${r.errors.length} 人失败` : ''}`);
+    toast(`已刷新 ${r.queried} 人${r.errors.length ? `，${r.errors.length} 人失败` : ''}${r.auto_unbound && r.auto_unbound.length ? `，4周到期解散 ${r.auto_unbound.length} 条` : ''}`);
     loadBindingsTab();
   } catch (e2) {
     toast(e2.message, true);

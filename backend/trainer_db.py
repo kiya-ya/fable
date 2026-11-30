@@ -153,7 +153,7 @@ def _migrate(conn):
     conn.execute("UPDATE trainees SET status='inactive' WHERE status='graduated'")
     mcols = {r[1] for r in conn.execute('PRAGMA table_info(trainee_level_monthly)').fetchall()}
     if 'last_retained' not in mcols:
-        # 留存判定：UID 查询的排档大厅/权限大厅/当周等级全空 → 0（未留存，可判解散）
+        # 留存判定：排档大厅/当周等级全空 → 0，仅作人工跟进参考
         conn.execute('ALTER TABLE trainee_level_monthly ADD COLUMN last_retained INTEGER')
     tcols = {r[1] for r in conn.execute('PRAGMA table_info(trainees)').fetchall()}
     if 'protection_end' not in tcols:
