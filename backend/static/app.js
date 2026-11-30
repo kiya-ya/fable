@@ -511,17 +511,43 @@ const REWARD_STATUS = {
 
 function renderRewardsPanel(p) {
   const retainedTag = p.retained === 0
-    ? ' <span class="tag over">疑似解散</span>'
+    ? ' <span class="tag over">活跃待观察</span>'
     : p.retained === 1 ? ' <span class="tag active">留存</span>' : '';
   $('#rewards-window').innerHTML =
     `（${esc(p.trainee.nickname)} · 奖励窗口 ${p.window_weeks} 周）${retainedTag}`;
   const box = $('#rewards-blocks');
-  if (!p.panels.length) {
-    box.innerHTML = '<div class="empty">当前无生效绑定（培训师或姐妹团三胎均可产生奖励）</div>';
-  } else {
-    box.innerHTML = p.panels.map(renderRewardBlock).join('');
-  }
+  const history = p.trainer_history || [];
+  const currentHtml = p.panels.length
+    ? p.panels.map(renderRewardBlock).join('')
+    : `<div class="empty">当前无生效绑定${history.length ? '，以下为历史培训师记录' : '（培训师或姐妹团三胎均可产生奖励）'}</div>`;
+  box.innerHTML = currentHtml + renderTrainerHistory(history);
   $('#rewards-panel').classList.remove('hidden');
+}
+
+function renderTrainerHistory(history) {
+  if (!history.length) return '';
+  const rows = history.map((h) => {
+    const rewards = h.rewards.length
+      ? h.rewards.map((r) => `<div>${esc(r.label)} · ${r.status === 'granted' ? '已发放' : '待发放'}${r.granted_at ? ` · ${esc(r.granted_at)}` : ''}</div>`).join('')
+      : '<span class="muted">暂无奖励记录</span>';
+    return `<tr>
+      <td>${esc(h.side_nickname)}<br><span class="muted">${esc(h.side_uid)}</span></td>
+      <td>${esc(h.bound_at)}</td>
+      <td>${esc(h.unbound_at)}</td>
+      <td>${esc(h.window_start)} ~ ${esc(h.window_end)}</td>
+      <td>本记录 ${h.weeks_consumed} 周<br><span class="muted">UID 累计 ${h.total_weeks_consumed}/4 周</span></td>
+      <td>${rewards}</td>
+      <td>${esc(h.note || '')}</td>
+    </tr>`;
+  }).join('');
+  return `<div class="reward-block">
+    <h3>历史培训师绑定（只读）</h3>
+    <div class="muted" style="margin-bottom:8px">重绑或换培训师不会重置奖励周期；这里保留原绑定及各自奖励记录。</div>
+    <div style="overflow-x:auto"><table>
+      <thead><tr><th>培训师 / UID</th><th>绑定时间</th><th>解绑时间</th><th>统一奖励窗口</th><th>已计周数</th><th>奖励记录</th><th>备注</th></tr></thead>
+      <tbody>${rows}</tbody>
+    </table></div>
+  </div>`;
 }
 
 function renderRewardBlock(pb) {

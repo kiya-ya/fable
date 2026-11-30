@@ -1294,7 +1294,7 @@ def build_slots_panel(conn, trainer_id):
 
 
 def build_rewards_panel(conn, trainee_id):
-    """奖励面板：每条生效绑定（培训师/姐妹团）各一组窗口 + 五档奖励状态"""
+    """奖励面板：当前绑定奖励状态 + 只读的历史培训师绑定及各自奖励记录"""
     t = conn.execute('SELECT * FROM trainees WHERE id=?', (trainee_id,)).fetchone()
     if not t:
         return None
@@ -1307,6 +1307,24 @@ def build_rewards_panel(conn, trainee_id):
            ORDER BY b.bind_type, b.bound_at''', (trainee_id,)).fetchall()
     grants = conn.execute(
         'SELECT * FROM reward_grants WHERE trainee_uid=? ORDER BY id', (t['uid'],)).fetchall()
+    history_rows = conn.execute(
+        '''SELECT b.*, tr.nickname AS side_nickname, tr.uid AS side_uid FROM bindings b
+           JOIN trainers tr ON tr.id=b.trainer_id
+           WHERE b.trainee_id=? AND b.bind_type='trainer' AND b.unbound_at IS NOT NULL
+           ORDER BY b.bound_at DESC, b.id DESC''', (trainee_id,)).fetchall()
+    trainer_history = []
+    for b in history_rows:
+        start, end, status, total_consumed = binding_reward_context(conn, b)
+        trainer_history.append({
+            'binding_id': b['id'], 'side_nickname': b['side_nickname'], 'side_uid': b['side_uid'],
+            'bound_at': b['bound_at'], 'unbound_at': b['unbound_at'], 'note': b['note'] or '',
+            'weeks_consumed': b['weeks_consumed'] or 0, 'total_weeks_consumed': total_consumed,
+            'window_start': start.strftime('%Y-%m-%d'), 'window_end': end.strftime('%Y-%m-%d'),
+            'window_status': status,
+            'rewards': [{'key': g['reward_key'], 'label': g['reward_label'], 'amount': g['amount'],
+                         'status': g['status'], 'granted_at': g['granted_at']}
+                        for g in grants if g['binding_id'] == b['id']],
+        })
     mrec = conn.execute(
         'SELECT last_retained, last_queried_at FROM trainee_level_monthly WHERE trainee_uid=? AND month=?',
         (t['uid'], _current_month())).fetchone()
@@ -1364,6 +1382,7 @@ def build_rewards_panel(conn, trainee_id):
         'window_weeks': REWARD_WINDOW_WEEKS,
         'retained': mrec['last_retained'] if mrec else None,
         'panels': panels,
+        'trainer_history': trainer_history,
     }
     return panel
 

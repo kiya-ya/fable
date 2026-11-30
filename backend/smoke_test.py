@@ -442,6 +442,10 @@ check('换培训师后仍沿用首次绑定的4周终点', _rebind_panel['window
 check('历史已领金牌档不因换绑重新生成',
       db_one("SELECT COUNT(*) FROM reward_grants g JOIN bindings b ON b.id=g.binding_id WHERE g.trainee_uid='80003' AND b.bind_type='trainer' AND g.reward_key='lv_gold'")[0] == 1)
 check('新绑定面板继承历史已发奖励', any(x['key'] == 'lv_gold' and x['status'] == 'granted' for x in _rebind_panel['rewards']))
+_history_rows = r.json()['rewards_panel']['trainer_history']
+check('UID奖励面板包含历史培训师与已发奖励', any(h['binding_id'] == _rebind_first_id
+      and h['side_uid'] == '90001' and h['unbound_at']
+      and any(g['key'] == 'lv_gold' and g['status'] == 'granted' for g in h['rewards']) for h in _history_rows))
 r = requests.post(f'{B}/api/bindings/{_rebind_second_id}/set-remaining', json={'remaining': 2})
 check('历史已发3周时不能改成剩余2周', r.status_code == 409, f'got {r.status_code}')
 r = requests.post(f'{B}/api/bindings/{_rebind_second_id}/set-remaining', json={'remaining': 1})
@@ -452,6 +456,11 @@ r = requests.post(f'{B}/api/rewards/grant-week', json={'binding_ids': [_rebind_s
 check('累计4周后换绑也不能再发周奖励', r.ok and r.json()['bindings'] == 0, r.text)
 check('累计4周后不进入XLSX奖励导出范围',
       all(b['id'] != _rebind_second_id for b in _reward_bindings('trainer')))
+requests.post(f'{B}/api/bindings/{_rebind_second_id}/unbind')
+r = requests.get(f'{B}/api/trainees/{te_c}/rewards')
+check('当前无培训师绑定仍可查看全部历史记录', r.ok
+      and not any(p['bind_type'] == 'trainer' for p in r.json()['rewards_panel']['panels'])
+      and {h['binding_id'] for h in r.json()['rewards_panel']['trainer_history']} == {_rebind_first_id, _rebind_second_id}, r.text)
 db_exec('DELETE FROM reward_grants WHERE binding_id IN (?,?)', (_rebind_first_id, _rebind_second_id))
 db_exec('DELETE FROM bindings WHERE id IN (?,?)', (_rebind_first_id, _rebind_second_id))
 db_exec("DELETE FROM trainee_level_monthly WHERE trainee_uid='80003'")
