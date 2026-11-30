@@ -135,6 +135,7 @@ import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app import check_sister_conflict as _csc  # noqa
 from app import auto_unbind_expired_trainers as _expire, reward_window_status as _rws  # noqa
+from app import _reward_bindings as _reward_bindings  # noqa
 from db import get_db as _gdb  # noqa
 _conn = _gdb()
 ok1 = _csc(_conn, '80001', '90001')
@@ -420,6 +421,40 @@ r = requests.post(f'{B}/api/rewards/grant-week', json={'binding_ids': [w0['id']]
 check('grant-week 窗口内周数-1 且标记奖励', r.ok and r.json()['bindings'] == 1, r.text)
 w1 = next(b for b in requests.get(f'{B}/api/bindings', params={'active': 1}).json()['items'] if b['trainee_uid'] == '80001' and b['bind_type'] == 'trainer')
 check('周数 2 → 1', w1['weeks_left'] == 1, str(w1['weeks_left']))
+
+print('== 妹妹唯一4周奖励周期（防重绑重置） ==')
+_first_rebind_bound = (datetime.utcnow() - timedelta(days=21)).strftime('%Y-%m-%d %H:%M:%S')
+_second_rebind_bound = datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S')
+db_exec("INSERT INTO bindings (trainer_id,trainee_id,bind_type,bound_at,unbound_at,weeks_consumed,note) VALUES (?,?,'trainer',?,CURRENT_TIMESTAMP,3,'首次绑定防重置测试')",
+        (tr_a, te_c, _first_rebind_bound))
+_rebind_first_id = db_one("SELECT id FROM bindings WHERE trainee_id=? AND bind_type='trainer' AND note='首次绑定防重置测试'", (te_c,))[0]
+db_exec("INSERT INTO bindings (trainer_id,trainee_id,bind_type,bound_at,note) VALUES (?,?,'trainer',?,'换培训师防重置测试')",
+        (tr_b, te_c, _second_rebind_bound))
+_rebind_second_id = db_one("SELECT id FROM bindings WHERE trainee_id=? AND bind_type='trainer' AND unbound_at IS NULL", (te_c,))[0]
+db_exec("INSERT INTO reward_grants (binding_id,trainee_uid,trainer_id,reward_key,reward_label,amount,status,granted_at) VALUES (?, '80003',?,'lv_gold','晋升金牌',52,'granted',CURRENT_TIMESTAMP)",
+        (_rebind_first_id, tr_a))
+insert_monthly('80003', MONTH, '金牌', 4, tasks=7)
+r = requests.get(f'{B}/api/trainees/{te_c}/rewards')
+_rebind_panel = next(p for p in r.json()['rewards_panel']['panels'] if p['bind_type'] == 'trainer')
+_first_rebind_end = expected_window(_first_rebind_bound)[1].strftime('%Y-%m-%d')
+check('换培训师后仍沿用首次绑定的4周终点', _rebind_panel['window_end'] == _first_rebind_end,
+      f"{_rebind_panel['window_end']} != {_first_rebind_end}")
+check('历史已领金牌档不因换绑重新生成',
+      db_one("SELECT COUNT(*) FROM reward_grants g JOIN bindings b ON b.id=g.binding_id WHERE g.trainee_uid='80003' AND b.bind_type='trainer' AND g.reward_key='lv_gold'")[0] == 1)
+check('新绑定面板继承历史已发奖励', any(x['key'] == 'lv_gold' and x['status'] == 'granted' for x in _rebind_panel['rewards']))
+r = requests.post(f'{B}/api/bindings/{_rebind_second_id}/set-remaining', json={'remaining': 2})
+check('历史已发3周时不能改成剩余2周', r.status_code == 409, f'got {r.status_code}')
+r = requests.post(f'{B}/api/bindings/{_rebind_second_id}/set-remaining', json={'remaining': 1})
+check('历史已发3周时只能保留剩余1周', r.ok and r.json()['weeks_left'] == 1, r.text)
+r = requests.post(f'{B}/api/rewards/grant-week', json={'binding_ids': [_rebind_second_id]})
+check('换绑后发放最后1周成功', r.ok and r.json()['bindings'] == 1, r.text)
+r = requests.post(f'{B}/api/rewards/grant-week', json={'binding_ids': [_rebind_second_id]})
+check('累计4周后换绑也不能再发周奖励', r.ok and r.json()['bindings'] == 0, r.text)
+check('累计4周后不进入XLSX奖励导出范围',
+      all(b['id'] != _rebind_second_id for b in _reward_bindings('trainer')))
+db_exec('DELETE FROM reward_grants WHERE binding_id IN (?,?)', (_rebind_first_id, _rebind_second_id))
+db_exec('DELETE FROM bindings WHERE id IN (?,?)', (_rebind_first_id, _rebind_second_id))
+db_exec("DELETE FROM trainee_level_monthly WHERE trainee_uid='80003'")
 
 print('== 档案与绑定列表导出 ==')
 from openpyxl import load_workbook

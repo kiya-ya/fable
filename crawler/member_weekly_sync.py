@@ -7,7 +7,7 @@
 产出线：毕业后按老人要求 ≥1344/周（新人阶梯 336/672/1008/1344 的第四档）。
 
 追踪范围：近 12 周内的姐妹团毕业生，以及完成完整 4 周带教窗口的培训师妹妹。
-培训师提前解散不算毕业；同一 UID 取首次毕业，避免换绑后重复进入样本。
+培训师按首次绑定的 4 周周期计算毕业；换绑不重置毕业日，同一 UID 只进入一次样本。
 
 用法:
   python crawler/member_weekly_sync.py              # 同步本周和上周
@@ -63,27 +63,36 @@ def trainer_graduation_date(bound_at):
 
 
 def get_trainer_graduates(conn, since=None):
-    """完成完整带教窗口的培训师妹妹；提前解散不算毕业，同一 UID 取首次毕业。"""
+    """按妹妹首次培训师绑定计算唯一毕业日；换绑不重新开始带教周期。"""
     today = datetime.now().date()
     rows = conn.execute('''
         SELECT t.uid, t.nickname, b.bound_at, b.unbound_at
         FROM bindings b JOIN trainees t ON t.id=b.trainee_id
         WHERE b.bind_type='trainer' ORDER BY b.bound_at
     ''').fetchall()
-    graduates = {}
+    people = {}
     for row in rows:
-        grad_date = trainer_graduation_date(row['bound_at'])
+        person = people.setdefault(row['uid'], {'uid': row['uid'], 'nickname': row['nickname'],
+                                                'anchor_at': row['bound_at'], 'bindings': []})
+        if row['bound_at'] < person['anchor_at']:
+            person['anchor_at'] = row['bound_at']
+        person['bindings'].append(row)
+    graduates = []
+    for person in people.values():
+        grad_date = trainer_graduation_date(person['anchor_at'])
         if grad_date > today or (since and grad_date < since):
             continue
-        if row['unbound_at']:
-            unbound_date = (datetime.strptime(row['unbound_at'], '%Y-%m-%d %H:%M:%S') + timedelta(hours=8)).date()
-            if unbound_date < grad_date:
-                continue
-        if row['uid'] not in graduates or grad_date < graduates[row['uid']]['grad_date']:
-            graduates[row['uid']] = {
-                'uid': row['uid'], 'nickname': row['nickname'], 'grad_date': grad_date,
-            }
-    return sorted(graduates.values(), key=lambda g: g['grad_date'], reverse=True)
+        completed = False
+        for row in person['bindings']:
+            bound_date = (datetime.strptime(row['bound_at'], '%Y-%m-%d %H:%M:%S') + timedelta(hours=8)).date()
+            unbound_date = ((datetime.strptime(row['unbound_at'], '%Y-%m-%d %H:%M:%S') + timedelta(hours=8)).date()
+                            if row['unbound_at'] else None)
+            if bound_date <= grad_date and (unbound_date is None or unbound_date >= grad_date):
+                completed = True
+                break
+        if completed:
+            graduates.append({'uid': person['uid'], 'nickname': person['nickname'], 'grad_date': grad_date})
+    return sorted(graduates, key=lambda g: g['grad_date'], reverse=True)
 
 
 def get_tracked_uids(conn):

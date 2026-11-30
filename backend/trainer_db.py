@@ -147,7 +147,7 @@ def _migrate(conn):
     if 'bind_type' not in bcols:
         conn.execute("ALTER TABLE bindings ADD COLUMN bind_type TEXT NOT NULL DEFAULT 'trainer'")
     if 'weeks_consumed' not in bcols:
-        # 已发放周数：「奖励已发放」一键 +1，剩余周数 = 日历剩余 - 已发放
+        # 每条绑定保存周数调整值；培训师奖励按妹妹全部历史绑定汇总，最多4周
         conn.execute('ALTER TABLE bindings ADD COLUMN weeks_consumed INTEGER NOT NULL DEFAULT 0')
     # 状态简化为 active(活跃)/inactive(退出)，老的 graduated 并入 inactive
     conn.execute("UPDATE trainees SET status='inactive' WHERE status='graduated'")

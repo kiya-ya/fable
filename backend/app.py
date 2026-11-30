@@ -1134,6 +1134,40 @@ def reward_window_status(bound_at_str, now=None):
     return start, end, 'in_window'
 
 
+def binding_reward_anchor_at(conn, b):
+    if b['bind_type'] == 'trainer':
+        return conn.execute(
+            "SELECT MIN(bound_at) FROM bindings WHERE trainee_id=? AND bind_type='trainer'",
+            (b['trainee_id'],)).fetchone()[0]
+    return b['bound_at']
+
+
+def binding_reward_context(conn, b, now=None):
+    """培训师奖励按妹妹首次绑定统一计算；姐妹团仍按当前绑定独立计算"""
+    if b['bind_type'] == 'trainer':
+        row = conn.execute(
+            '''SELECT MIN(bound_at) AS anchor_at, COALESCE(SUM(weeks_consumed), 0) AS consumed
+               FROM bindings WHERE trainee_id=? AND bind_type='trainer' ''', (b['trainee_id'],)).fetchone()
+        anchor_at, consumed = row['anchor_at'], row['consumed']
+    else:
+        anchor_at, consumed = b['bound_at'], b['weeks_consumed']
+    start, end, status = reward_window_status(anchor_at, now)
+    return start, end, status, int(consumed or 0)
+
+
+def reward_weeks_left(status, consumed):
+    if status == 'in_window':
+        return max(REWARD_WINDOW_WEEKS - consumed, 0)
+    return REWARD_WINDOW_WEEKS if status == 'not_started' else 0
+
+
+def reward_history_ids(conn, b):
+    if b['bind_type'] != 'trainer':
+        return [b['id']]
+    return [r[0] for r in conn.execute(
+        "SELECT id FROM bindings WHERE trainee_id=? AND bind_type='trainer'", (b['trainee_id'],)).fetchall()]
+
+
 def side_retained(conn, side_uid):
     """侧方（培训师/姐姐）留存状态：取最近一次月度记录的判定。None=未查询过（不拦截）"""
     r = conn.execute(
@@ -1143,9 +1177,9 @@ def side_retained(conn, side_uid):
 
 
 def reward_metrics(conn, b):
-    """奖励判定指标：(绑定当月起至今的最高等级 rank, 上周任务次数)。
-    等级含跨月；任务取最近一次有上周记录的值，没有则退回当周任务数。"""
-    bind_month = (_parse_ts(b['bound_at']) + timedelta(hours=8)).strftime('%Y-%m')
+    """奖励判定指标：首次绑定当月起至今的最高等级与上周任务次数。"""
+    anchor_at = binding_reward_anchor_at(conn, b)
+    bind_month = (_parse_ts(anchor_at) + timedelta(hours=8)).strftime('%Y-%m')
     recs = conn.execute(
         'SELECT best_rank, last_daily_task_count, prev_week_tasks, last_queried_at FROM trainee_level_monthly WHERE trainee_uid=? AND month>=?',
         (b['trainee_uid'], bind_month)).fetchall()
@@ -1162,8 +1196,7 @@ def reward_metrics(conn, b):
 
 
 def sync_pending_rewards(conn, trainee_id):
-    """为每条生效绑定生成 pending 奖励（窗口内；侧方未留存不生成）。
-    晋升档只发最高达成档（不覆盖发放更低档）。"""
+    """在妹妹唯一奖励周期内生成 pending；换绑不重置周期、周数或已领档位。"""
     bindings = conn.execute(
         '''SELECT b.*, t.uid AS trainee_uid, tr.uid AS side_uid FROM bindings b
            JOIN trainees t ON t.id=b.trainee_id JOIN trainers tr ON tr.id=b.trainer_id
@@ -1171,35 +1204,41 @@ def sync_pending_rewards(conn, trainee_id):
     level_tiers = [t for t in REWARD_TIERS if not t.get('need_tasks')]
     level_keys = tuple(t['key'] for t in level_tiers)
     for b in bindings:
-        if reward_window_status(b['bound_at'])[2] != 'in_window':
+        _, _, status, consumed = binding_reward_context(conn, b)
+        if status != 'in_window' or consumed >= REWARD_WINDOW_WEEKS:
             continue
         if side_retained(conn, b['side_uid']) == 0:
             continue
-        best_rank, last_week_tasks = reward_metrics(conn, b)
-        # 任务档：上周任务≥6次 + 当周铜牌及以上
-        task_tier = next(t for t in REWARD_TIERS if t.get('need_tasks'))
-        if best_rank >= 1 and last_week_tasks >= 6:
+        history_ids = reward_history_ids(conn, b)
+        history_marks = ','.join('?' * len(history_ids))
+        existing_keys = {r[0] for r in conn.execute(
+            f'SELECT reward_key FROM reward_grants WHERE binding_id IN ({history_marks})', history_ids).fetchall()}
+
+        def insert_grant(tier):
+            if tier['key'] in existing_keys:
+                return
             conn.execute(
                 '''INSERT OR IGNORE INTO reward_grants
                    (binding_id, trainee_uid, trainer_id, reward_key, reward_label, amount)
                    VALUES (?, ?, ?, ?, ?, ?)''',
-                (b['id'], b['trainee_uid'], b['trainer_id'], task_tier['key'], task_tier['label'], task_tier['amount']))
-        # 晋升档：只发最高达成档
+                (b['id'], b['trainee_uid'], b['trainer_id'], tier['key'], tier['label'], tier['amount']))
+            existing_keys.add(tier['key'])
+
+        best_rank, last_week_tasks = reward_metrics(conn, b)
+        task_tier = next(t for t in REWARD_TIERS if t.get('need_tasks'))
+        if best_rank >= 1 and last_week_tasks >= 6:
+            insert_grant(task_tier)
         achieved = None
         for t in level_tiers:
             if best_rank >= t['min_rank']:
                 achieved = t
         if achieved:
+            insert_grant(achieved)
+            # 同一妹妹历史绑定中的低档 pending 也被更高档覆盖；已发放记录不动
+            level_marks = ','.join('?' * len(level_keys))
             conn.execute(
-                '''INSERT OR IGNORE INTO reward_grants
-                   (binding_id, trainee_uid, trainer_id, reward_key, reward_label, amount)
-                   VALUES (?, ?, ?, ?, ?, ?)''',
-                (b['id'], b['trainee_uid'], b['trainer_id'], achieved['key'], achieved['label'], achieved['amount']))
-            # 清理其它晋升档的待发放（已被更高档覆盖；已发放的不动）
-            marks = ','.join('?' * len(level_keys))
-            conn.execute(
-                f"DELETE FROM reward_grants WHERE binding_id=? AND status='pending' AND reward_key IN ({marks}) AND reward_key != ?",
-                (b['id'], *level_keys, achieved['key']))
+                f"DELETE FROM reward_grants WHERE binding_id IN ({history_marks}) AND status='pending' AND reward_key IN ({level_marks}) AND reward_key != ?",
+                (*history_ids, *level_keys, achieved['key']))
     conn.commit()
 
 
@@ -1210,7 +1249,7 @@ def build_slots_panel(conn, trainer_id):
         return None
     month = _current_month()
     rows = conn.execute(
-        '''SELECT t.uid, t.nickname, b.bound_at, b.id AS binding_id, b.weeks_consumed
+        '''SELECT t.uid, t.nickname, b.bound_at, b.id AS binding_id, b.weeks_consumed, b.bind_type, b.trainee_id
            FROM bindings b JOIN trainees t ON t.id = b.trainee_id
            WHERE b.trainer_id = ? AND b.bind_type='trainer' AND b.unbound_at IS NULL
            ORDER BY b.bound_at''', (trainer_id,)).fetchall()
@@ -1225,15 +1264,9 @@ def build_slots_panel(conn, trainer_id):
         label = lv['best_level'] if lv else '（本月未查询）'
         if lv and lv['from_last_month']:
             label += '（上月兜底）'
-        # 每条绑定附奖励窗口与剩余周数
-        start, end, wstatus = reward_window_status(r['bound_at'])
-        if wstatus == 'in_window':
-            # 剩余周数 = 窗口周数 - 已发放周数（人工计数，不再重复扣日历时间）
-            weeks_left = max(REWARD_WINDOW_WEEKS - (r['weeks_consumed'] or 0), 0)
-        elif wstatus == 'not_started':
-            weeks_left = REWARD_WINDOW_WEEKS
-        else:
-            weeks_left = 0
+        # 奖励窗口与已发周数均按妹妹全部培训师绑定累计
+        start, end, wstatus, consumed = binding_reward_context(conn, r)
+        weeks_left = reward_weeks_left(wstatus, consumed)
         trainees.append({
             'uid': r['uid'], 'nickname': r['nickname'], 'bound_at': r['bound_at'],
             'binding_id': r['binding_id'],
@@ -1280,8 +1313,12 @@ def build_rewards_panel(conn, trainee_id):
 
     panels = []
     for b in bindings:
-        start, end, status = reward_window_status(b['bound_at'])
-        bg = {g['reward_key']: g for g in grants if g['binding_id'] == b['id']}
+        start, end, status, consumed = binding_reward_context(conn, b)
+        history_ids = reward_history_ids(conn, b)
+        bg = {}
+        for g in grants:
+            if g['binding_id'] in history_ids and (g['reward_key'] not in bg or g['status'] == 'granted'):
+                bg[g['reward_key']] = g
         best_rank, last_week_tasks = reward_metrics(conn, b)
         rewards = []
         for tier in REWARD_TIERS:
@@ -1801,18 +1838,12 @@ def list_bindings():
     retained_map = {r['trainee_uid']: r['last_retained'] for r in conn.execute(
         'SELECT trainee_uid, last_retained FROM trainee_level_monthly WHERE month=?', (month,)).fetchall()}
     for b in items:
-        start, end, status = reward_window_status(b['bound_at'])
+        start, end, status, consumed = binding_reward_context(conn, b)
         b['window_start'] = start.strftime('%Y-%m-%d')
         b['window_end'] = end.strftime('%Y-%m-%d')
         b['window_status'] = status
         b['retained'] = retained_map.get(b['trainee_uid'])  # None=本月未查询
-        if status == 'in_window':
-            # 剩余周数 = 窗口周数 - 已发放周数（人工计数，不再重复扣日历时间）
-            b['weeks_left'] = max(REWARD_WINDOW_WEEKS - (b['weeks_consumed'] or 0), 0)
-        elif status == 'not_started':
-            b['weeks_left'] = REWARD_WINDOW_WEEKS
-        else:
-            b['weeks_left'] = 0
+        b['weeks_left'] = reward_weeks_left(status, consumed)
     total = len(items)
     page, page_size = _page_args()
     conn.close()
@@ -2085,29 +2116,33 @@ def restore_binding(bid):
 
 @app.post('/api/rewards/grant-week')
 def grant_week():
-    """「奖励已发放」：窗口内的生效绑定 已发放周数+1，且其待发放奖励全部标记已发。
-    窗口未开始的绑定不动。可选 binding_ids 限定范围（默认全部窗口内绑定）。"""
+    """妹妹在唯一窗口内累计最多发放4周；历史绑定中的 pending 一并标记。"""
     data = request.get_json(force=True, silent=True) or {}
     id_filter = data.get('binding_ids')
     conn = get_db()
-    bindings = conn.execute(
-        'SELECT id, bound_at, weeks_consumed FROM bindings WHERE unbound_at IS NULL').fetchall()
+    bindings = conn.execute('SELECT * FROM bindings WHERE unbound_at IS NULL').fetchall()
     touched_ids = []
     for b in bindings:
         if id_filter and b['id'] not in id_filter:
             continue
-        if reward_window_status(b['bound_at'])[2] != 'in_window':
+        _, _, status, consumed = binding_reward_context(conn, b)
+        if status != 'in_window' or consumed >= REWARD_WINDOW_WEEKS:
             continue
         conn.execute(
             'UPDATE bindings SET weeks_consumed = MIN(weeks_consumed + 1, ?) WHERE id=?',
             (REWARD_WINDOW_WEEKS, b['id']))
         touched_ids.append(b['id'])
+    grant_ids = set()
+    for bid in touched_ids:
+        b = conn.execute('SELECT * FROM bindings WHERE id=?', (bid,)).fetchone()
+        grant_ids.update(reward_history_ids(conn, b))
     granted = 0
-    if touched_ids:
-        marks = ','.join('?' * len(touched_ids))
+    if grant_ids:
+        grant_ids = list(grant_ids)
+        marks = ','.join('?' * len(grant_ids))
         granted = conn.execute(
             f"""UPDATE reward_grants SET status='granted', granted_at=CURRENT_TIMESTAMP
-                WHERE status='pending' AND binding_id IN ({marks})""", touched_ids).rowcount
+                WHERE status='pending' AND binding_id IN ({marks})""", grant_ids).rowcount
     conn.commit()
     conn.close()
     return ok({'bindings': len(touched_ids), 'granted': granted})
@@ -2115,7 +2150,7 @@ def grant_week():
 
 @app.post('/api/bindings/<int:bid>/set-remaining')
 def set_remaining(bid):
-    """手动修改某条绑定的剩余奖励周数（0~4）"""
+    """修改妹妹全局剩余奖励周数；当前绑定只保存调整差额，历史消耗不清零"""
     data = request.get_json(force=True)
     try:
         remaining = int(data.get('remaining'))
@@ -2128,15 +2163,21 @@ def set_remaining(bid):
     if not b or b['unbound_at'] is not None:
         conn.close()
         return err('绑定不存在或已解绑', 404)
-    start, end, status = reward_window_status(b['bound_at'])
+    _, _, status, consumed = binding_reward_context(conn, b)
     if status != 'in_window':
         conn.close()
         return err('只能修改窗口内的绑定（未开始/已结束不可改）', 409)
-    consumed = max(REWARD_WINDOW_WEEKS - remaining, 0)
-    conn.execute('UPDATE bindings SET weeks_consumed=? WHERE id=?', (consumed, bid))
+    other_consumed = consumed - (b['weeks_consumed'] or 0)
+    available = max(REWARD_WINDOW_WEEKS - other_consumed, 0)
+    if remaining > available:
+        conn.close()
+        return err(f'历史绑定已累计消耗 {other_consumed} 周，当前最多只能设置剩余 {available} 周', 409)
+    current_consumed = available - remaining
+    conn.execute('UPDATE bindings SET weeks_consumed=? WHERE id=?', (current_consumed, bid))
     conn.commit()
     conn.close()
-    return ok({'weeks_consumed': consumed, 'weeks_left': remaining})
+    return ok({'weeks_consumed': current_consumed, 'weeks_left': remaining,
+               'total_weeks_consumed': other_consumed + current_consumed})
 
 
 # ────────────────────────────────────────────── 操作日志查看
@@ -2431,7 +2472,11 @@ def _dashboard_ecology(conn):
 def dashboard_summary():
     conn = get_db()
     bindings = conn.execute(
-        '''SELECT b.bind_type, b.bound_at, b.unbound_at, b.note, t.uid AS trainee_uid
+        '''SELECT b.bind_type, b.bound_at, b.unbound_at, b.note, t.uid AS trainee_uid,
+                  CASE WHEN b.bind_type='trainer' THEN
+                      (SELECT MIN(h.bound_at) FROM bindings h
+                       WHERE h.trainee_id=b.trainee_id AND h.bind_type='trainer')
+                       ELSE b.bound_at END AS reward_anchor_at
            FROM bindings b JOIN trainees t ON t.id=b.trainee_id''').fetchall()
     conn.close()
 
@@ -2456,6 +2501,7 @@ def dashboard_summary():
     cutoff = today - timedelta(days=28)
     for b in bindings:
         bd = _local_date(b['bound_at'])
+        reward_day = _local_date(b['reward_anchor_at'])
         w = _week_monday(bd)
         if w in weekly:
             weekly[w]['bound'] += 1
@@ -2473,9 +2519,9 @@ def dashboard_summary():
                 weekly[uw]['unbound'] += 1
             if uw == this_monday:
                 sel_unbound += 1
-        # 4 周留存/解散：成团满 28 天的培训师绑定，仍在档或满 28 天才解散 = 留存（剔除姐妹团）
-        if b['bind_type'] == 'trainer' and bd <= cutoff:
-            if ud is None or (ud - bd).days >= 28:
+        # 4 周留存/解散按首次绑定观察，换绑不重置起点
+        if b['bind_type'] == 'trainer' and reward_day <= cutoff:
+            if ud is None or (ud - reward_day).days >= 28:
                 cohort_retained += 1
             else:
                 cohort_dissolved += 1
@@ -2498,7 +2544,7 @@ def dashboard_summary():
             reason = '手动解绑'
         reasons[reason] = reasons.get(reason, 0) + 1
         # 4 周解散样本（仅培训师）单独按原因归类
-        if b['bind_type'] == 'trainer' and bd <= cutoff and (ud - bd).days < 28:
+        if b['bind_type'] == 'trainer' and reward_day <= cutoff and (ud - reward_day).days < 28:
             dissolved_reasons[reason] = dissolved_reasons.get(reason, 0) + 1
         if uw == this_monday:
             reasons_week[reason] = reasons_week.get(reason, 0) + 1
@@ -2512,11 +2558,11 @@ def dashboard_summary():
         for b in bindings:
             if b['bind_type'] != 'trainer':
                 continue
-            bd = _local_date(b['bound_at'])
-            if bd > cutoff_w:
+            reward_day = _local_date(b['reward_anchor_at'])
+            if reward_day > cutoff_w:
                 continue
             ud = _local_date(b['unbound_at']) if b['unbound_at'] else None
-            if ud is None or (ud - bd).days >= 28:
+            if ud is None or (ud - reward_day).days >= 28:
                 rw += 1
             else:
                 dw += 1
@@ -2733,7 +2779,7 @@ def export_bindings():
         params += [f'%{kw}%'] * 4
     conn = get_db()
     rows = conn.execute(
-        f'''SELECT b.id, b.bind_type, b.bound_at, b.unbound_at, b.note, b.weeks_consumed,
+        f'''SELECT b.id, b.bind_type, b.trainee_id, b.bound_at, b.unbound_at, b.note, b.weeks_consumed,
                    tr.uid AS trainer_uid, tr.nickname AS trainer_nickname,
                    te.uid AS trainee_uid, te.nickname AS trainee_nickname, te.hall_name, te.protection_end
             FROM bindings b
@@ -2742,26 +2788,21 @@ def export_bindings():
             {where} ORDER BY b.id DESC''', params).fetchall()
     retained_map = {r['trainee_uid']: r['last_retained'] for r in conn.execute(
         'SELECT trainee_uid, last_retained FROM trainee_level_monthly WHERE month=?', (_current_month(),)).fetchall()}
-    conn.close()
     output = []
     window_labels = {'in_window': '进行中', 'not_started': '未开始', 'expired': '已结束'}
     for r in rows:
-        start, end, window_status = reward_window_status(r['bound_at'])
-        if window_status == 'in_window':
-            weeks_left = max(REWARD_WINDOW_WEEKS - (r['weeks_consumed'] or 0), 0)
-        elif window_status == 'not_started':
-            weeks_left = REWARD_WINDOW_WEEKS
-        else:
-            weeks_left = 0
+        start, end, window_status, consumed = binding_reward_context(conn, r)
+        weeks_left = reward_weeks_left(window_status, consumed)
         retained = retained_map.get(r['trainee_uid'])
         output.append([
             BIND_TYPES.get(r['bind_type'], r['bind_type']), r['trainer_nickname'], r['trainer_uid'],
             r['trainee_nickname'], r['trainee_uid'], r['hall_name'] or '',
             '当前生效' if active else '已解绑', r['protection_end'] or '',
-            '未查询' if retained is None else ('留存' if retained else '疑似解散'),
+            '未查询' if retained is None else ('留存' if retained else '活跃待观察'),
             r['bound_at'], start.strftime('%Y-%m-%d'), end.strftime('%Y-%m-%d'),
             window_labels.get(window_status, window_status), weeks_left, r['unbound_at'] or '', r['note'] or '',
         ])
+    conn.close()
     scope = '当前生效' if active else '历史记录'
     return _xlsx_response(
         f'绑定列表_{scope}_{_export_stamp()}.xlsx', scope,
@@ -2791,15 +2832,21 @@ def _reward_row(binding):
 def _reward_bindings(bind_type):
     conn = get_db()
     all_bindings = conn.execute(
-        '''SELECT b.id, b.bound_at, tr.uid AS side_uid, tr.nickname AS side_nickname,
+        '''SELECT b.id, b.bind_type, b.trainee_id, b.bound_at, b.weeks_consumed,
+                  tr.uid AS side_uid, tr.nickname AS side_nickname,
                   te.uid AS trainee_uid, te.nickname AS trainee_nickname, te.hall_name
            FROM bindings b
            JOIN trainers tr ON tr.id = b.trainer_id
            JOIN trainees te ON te.id = b.trainee_id
            WHERE b.bind_type=? AND b.unbound_at IS NULL
            ORDER BY b.bound_at''', (bind_type,)).fetchall()
+    eligible = []
+    for b in all_bindings:
+        _, _, status, consumed = binding_reward_context(conn, b)
+        if status == 'in_window' and consumed < REWARD_WINDOW_WEEKS:
+            eligible.append(b)
     conn.close()
-    return [b for b in all_bindings if reward_window_status(b['bound_at'])[2] == 'in_window']
+    return eligible
 
 
 def collect_reward_rows(bind_type, date_text):
@@ -3123,15 +3170,21 @@ def refresh_trainee(tid):
 
 @app.post('/api/rewards/grant-all')
 def grant_all_rewards():
-    """一键标记某条绑定的全部待发放奖励为已发"""
+    """一键标记该妹妹当前奖励类型全部历史绑定中的待发放奖励"""
     data = request.get_json(force=True)
     binding_id = data.get('binding_id')
     if not binding_id:
         return err('binding_id 不能为空')
     conn = get_db()
+    b = conn.execute('SELECT * FROM bindings WHERE id=?', (binding_id,)).fetchone()
+    if not b:
+        conn.close()
+        return err('绑定不存在', 404)
+    history_ids = reward_history_ids(conn, b)
+    marks = ','.join('?' * len(history_ids))
     cur = conn.execute(
-        "UPDATE reward_grants SET status='granted', granted_at=CURRENT_TIMESTAMP WHERE binding_id=? AND status='pending'",
-        (binding_id,))
+        f"UPDATE reward_grants SET status='granted', granted_at=CURRENT_TIMESTAMP WHERE binding_id IN ({marks}) AND status='pending'",
+        history_ids)
     conn.commit()
     conn.close()
     return ok({'granted': cur.rowcount})
@@ -3567,7 +3620,7 @@ WEEKLY_REFRESH_STATE = os.path.join(PROJECT_ROOT, 'data', 'weekly_refresh_status
 
 
 def auto_unbind_expired_trainers(conn, binding_ids=None, now=None):
-    """按本地绑定时间解散已到第5周的培训师绑定；binding_ids 用于限定处理范围"""
+    """按妹妹首次绑定周期解散已到第5周的培训师绑定；binding_ids 用于限定范围"""
     params = []
     id_filter = ''
     if binding_ids is not None:
@@ -3584,7 +3637,7 @@ def auto_unbind_expired_trainers(conn, binding_ids=None, now=None):
     now = now or datetime.now()
     expired = []
     for b in rows:
-        start, end, status = reward_window_status(b['bound_at'], now)
+        _, end, status, _ = binding_reward_context(conn, b, now)
         if status != 'expired':
             continue
         reason = f'自动解散：4周带教周期已于{end:%Y-%m-%d}结束'
