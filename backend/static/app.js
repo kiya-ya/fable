@@ -809,7 +809,7 @@ async function loadBindings(page) {
       }
       return `
       <tr>
-        <td><span class="tag ${b.bind_type === 'sister' ? 'graduated' : 'active'}">${BIND_TYPE[b.bind_type] || b.bind_type}</span></td>
+        <td><span class="tag ${b.bind_type === 'sister' ? 'graduated' : 'active'}">${BIND_TYPE[b.bind_type] || b.bind_type}</span>${b.auto_unbind_excluded ? ' <span class="tag graduated" title="不参与自动解散">自动豁免</span>' : ''}</td>
         <td>${esc(b.trainer_nickname)}</td>
         <td><a href="javascript:void(0)" class="uid-link" onclick="gotoUidQuery('${esc(b.trainer_uid)}')">${esc(b.trainer_uid)}</a></td>
         <td>${esc(b.trainee_nickname)}</td>
@@ -824,7 +824,7 @@ async function loadBindings(page) {
         <td>${esc(b.note || '')}</td>
         <td style="white-space:nowrap">
           ${bindingsActiveView
-            ? `<button class="btn small danger" onclick="unbind(${b.id})">解绑</button>`
+            ? `<button class="btn small danger" onclick="unbind(${b.id})">解绑</button>${b.bind_type === 'trainer' ? `<button class="btn small" onclick="toggleAutoUnbindExempt(${b.id}, ${b.auto_unbind_excluded ? 0 : 1})">${b.auto_unbind_excluded ? '取消豁免' : '自动豁免'}</button>` : ''}`
             : `<button class="btn small primary" onclick="restoreBinding(${b.id})">恢复</button>`}
           <button class="btn small" onclick="gotoUidQuery('${esc(b.trainee_uid)}')">速查</button>
         </td>
@@ -875,6 +875,20 @@ $$('#bindings-type-seg .seg-btn').forEach((btn) => {
     loadBindings();
   });
 });
+
+async function toggleAutoUnbindExempt(id, exempted) {
+  const message = exempted
+    ? '开启后，这条培训师绑定不会因连续无活跃或离职记录而自动解散。确认开启？'
+    : '取消后，这条绑定将重新参与自动解散判定。确认取消豁免？';
+  if (!confirm(message)) return;
+  try {
+    await api(`/api/bindings/${id}/auto-unbind-exempt`, { method: 'POST', body: { exempted: !!exempted } });
+    toast(exempted ? '已开启自动解散豁免' : '已取消自动解散豁免');
+    loadBindings();
+  } catch (e) {
+    toast(e.message, true);
+  }
+}
 
 async function unbind(id) {
   if (!confirm('确认解绑？')) return;
@@ -940,7 +954,7 @@ $('#bindings-refresh').addEventListener('click', async (e) => {
   btn.textContent = '刷新中…';
   try {
     const r = await api('/api/admin/refresh-all-trainees', { method: 'POST' });
-    toast(`已刷新 ${r.queried} 人${r.errors.length ? `，${r.errors.length} 人失败` : ''}`);
+    toast(`已刷新 ${r.queried} 人${r.errors.length ? `，${r.errors.length} 人失败` : ''}${r.auto_unbound && r.auto_unbound.length ? `，自动解散 ${r.auto_unbound.length} 条培训师绑定` : ''}`);
     loadBindingsTab();
   } catch (e2) {
     toast(e2.message, true);

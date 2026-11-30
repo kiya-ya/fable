@@ -134,6 +134,7 @@ db_exec('''INSERT INTO team_detail (team_id, form_date, hall_name, sister_uid, s
 import sys as _sys
 _sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from app import check_sister_conflict as _csc  # noqa
+from app import _apply_auto_unbind as _apply_auto_unbind, _auto_unbind_reason as _aur  # noqa
 from db import get_db as _gdb  # noqa
 _conn = _gdb()
 ok1 = _csc(_conn, '80001', '90001')
@@ -144,6 +145,41 @@ db_exec("DELETE FROM team_detail WHERE snapshot_date=?", (SNAP,))
 ok3 = _csc(_conn, '80001', '90001')
 check('无姐妹团记录允许绑定', ok3[0] is True, str(ok3))
 _conn.close()
+
+print('== 自动解散纯规则 ==')
+_monday = datetime(2026, 11, 16, 9, 0, 0)
+_tuesday = datetime(2026, 11, 17, 9, 0, 0)
+_old_binding = {'bind_type': 'trainer', 'auto_unbind_excluded': 0, 'bound_at': '2026-11-08 12:00:00'}
+_inactive = {'found': True, 'week_schedule_days': 0, 'daily_task_count': 0,
+             'schedule_hall': '', 'auth_hall': '-', 'week_level': ''}
+check('完整周无活跃且本周未改善则自动解散',
+      '自动解散：2026-11-09 至 2026-11-15' in (_aur(_old_binding, _inactive, _inactive, _monday) or ''))
+_recovery_fields = ({'week_schedule_days': 1}, {'daily_task_count': 1}, {'schedule_hall': '游戏厅'},
+                    {'auth_hall': '权限厅'}, {'week_level': '铜牌'})
+check('本周恢复任一排档任务大厅等级均不解散',
+      all(_aur(_old_binding, dict(_inactive, **change), _inactive, _monday) is None for change in _recovery_fields))
+check('上周有任一排档任务大厅等级均不解散',
+      all(_aur(_old_binding, _inactive, dict(_inactive, **change), _monday) is None for change in _recovery_fields))
+check('绑定发生在上周内尚无完整周不解散',
+      _aur(dict(_old_binding, bound_at='2026-11-09 00:00:00'), _inactive, _inactive, _monday) is None)
+check('本周或上周查询失败查无此人保持绑定',
+      _aur(_old_binding, {'found': False}, _inactive, _monday) is None
+      and _aur(_old_binding, _inactive, {'found': False}, _monday) is None
+      and _aur(_old_binding, _inactive, None, _monday) is None)
+check('非周一不按活跃度自动解散', _aur(_old_binding, _inactive, _inactive, _tuesday) is None)
+check('姐妹团不自动解散',
+      _aur(dict(_old_binding, bind_type='sister'), _inactive, _inactive, _monday) is None)
+check('豁免绑定不因无活跃或离职自动解散',
+      _aur(dict(_old_binding, auto_unbind_excluded=1), dict(_inactive, last_leave_time='2026-11-16 08:00:00'),
+           _inactive, _monday) is None)
+check('绑定后明确离职不受周一限制可立即解散',
+      '明确离职' in (_aur(_old_binding, dict(_inactive, last_leave_time='2026-11-16 08:00:00'),
+                         _inactive, _tuesday) or ''))
+check('绑定前历史离职不误判',
+      _aur(_old_binding, dict(_inactive, last_leave_time='2026-11-07 23:59:59'), _inactive, _tuesday) is None)
+check('无法解析的离职时间不误判',
+      _aur(_old_binding, dict(_inactive, last_leave_time='未知'), _inactive, _tuesday) is None)
+
 for uid in ('90011', '90012', '90013', '90014', '90006', '90007'):
     for t in requests.get(f'{B}/api/trainers', params={'role': 'all', 'kw': uid}).json()['items']:
         if t['uid'] == uid:
@@ -372,6 +408,36 @@ check('有同类型生效绑定时恢复 409', r.status_code == 409, f'got {r.st
 db_exec("UPDATE bindings SET unbound_at=CURRENT_TIMESTAMP WHERE trainee_id=? AND note='冲突测试'", (te_a,))
 r = requests.post(f'{B}/api/bindings/{bid_restore}/restore')
 check('解掉冲突后可恢复', r.ok, r.text)
+
+print('== 自动解散豁免与历史保护 ==')
+r = requests.post(f'{B}/api/bindings/{bid_restore}/auto-unbind-exempt', json={'exempted': True})
+check('开启培训师绑定自动豁免', r.ok and r.json()['exempted'] == 1
+      and db_one('SELECT auto_unbind_excluded FROM bindings WHERE id=?', (bid_restore,))[0] == 1, r.text)
+r = requests.get(f'{B}/api/bindings', params={'active': 1, 'bind_type': 'trainer', 'kw': '80001'})
+check('绑定列表返回自动豁免标记', r.ok and r.json()['items'][0]['auto_unbind_excluded'] == 1, r.text)
+r = requests.post(f'{B}/api/bindings/{bid_restore}/auto-unbind-exempt', json={'exempted': False})
+check('取消自动豁免', r.ok and r.json()['exempted'] == 0
+      and db_one('SELECT auto_unbind_excluded FROM bindings WHERE id=?', (bid_restore,))[0] == 0, r.text)
+check('豁免开关写入操作日志',
+      db_one("SELECT detail FROM operation_log WHERE action='auto_unbind_exempt' ORDER BY id DESC LIMIT 1")[0] == '取消自动解散豁免')
+r = requests.post(f'{B}/api/bindings/999999/auto-unbind-exempt', json={'exempted': True})
+check('不存在绑定设置豁免 404', r.status_code == 404, f'got {r.status_code}')
+r = requests.post(f'{B}/api/bindings/{sis_bid}/auto-unbind-exempt', json={'exempted': True})
+check('姐妹团无需设置自动豁免 409', r.status_code == 409, f'got {r.status_code}')
+_rewards_before = db_one("SELECT COUNT(*), COALESCE(SUM(status='granted'),0) FROM reward_grants WHERE binding_id=?", (bid_restore,))
+_conn = _gdb()
+_auto_row = _conn.execute('SELECT id AS binding_id, * FROM bindings WHERE id=?', (bid_restore,)).fetchone()
+_applied = _apply_auto_unbind(_conn, _auto_row, '自动解散：回归测试（连续无活跃）')
+_conn.close()
+check('自动解散只写解绑时间和原因', _applied
+      and db_one('SELECT unbound_at IS NOT NULL FROM bindings WHERE id=?', (bid_restore,))[0] == 1
+      and '自动解散：回归测试' in db_one('SELECT note FROM bindings WHERE id=?', (bid_restore,))[0])
+check('自动解散不改动奖励历史',
+      db_one("SELECT COUNT(*), COALESCE(SUM(status='granted'),0) FROM reward_grants WHERE binding_id=?", (bid_restore,)) == _rewards_before)
+r = requests.post(f'{B}/api/bindings/{bid_restore}/restore')
+check('自动解散后仍可通过历史恢复', r.ok
+      and db_one('SELECT unbound_at IS NULL FROM bindings WHERE id=?', (bid_restore,))[0] == 1
+      and db_one("SELECT COUNT(*), COALESCE(SUM(status='granted'),0) FROM reward_grants WHERE binding_id=?", (bid_restore,)) == _rewards_before, r.text)
 
 print('== 奖励周数（grant-week / set-remaining） ==')
 # 甲的窗口已在窗口内（前面改过 bound_at）
