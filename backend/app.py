@@ -1778,7 +1778,7 @@ def list_bindings():
     active = request.args.get('active', '1') != '0'
     conn = get_db()
     rows = conn.execute(
-        '''SELECT b.id, b.bind_type, b.bound_at, b.unbound_at, b.note, b.weeks_consumed, b.auto_unbind_excluded,
+        '''SELECT b.id, b.bind_type, b.bound_at, b.unbound_at, b.note, b.weeks_consumed,
                   tr.id AS trainer_id, tr.uid AS trainer_uid, tr.nickname AS trainer_nickname, tr.role AS side_role,
                   te.id AS trainee_id, te.uid AS trainee_uid, te.nickname AS trainee_nickname, te.hall_name, te.protection_end
            FROM bindings b
@@ -2081,30 +2081,6 @@ def restore_binding(bid):
     conn.close()
     log_operation('admin', None, 'restore', info['bind_type'], info['trainer_uid'], info['trainee_uid'], '从历史恢复')
     return ok()
-
-
-@app.post('/api/bindings/<int:bid>/auto-unbind-exempt')
-def toggle_auto_unbind_exempt(bid):
-    data = request.get_json(force=True, silent=True) or {}
-    exempted = 1 if data.get('exempted') else 0
-    conn = get_db()
-    info = conn.execute(
-        '''SELECT b.bind_type, tr.uid AS trainer_uid, te.uid AS trainee_uid
-           FROM bindings b JOIN trainers tr ON tr.id=b.trainer_id
-           JOIN trainees te ON te.id=b.trainee_id WHERE b.id=?''', (bid,)).fetchone()
-    if not info:
-        conn.close()
-        return err('绑定不存在', 404)
-    if info['bind_type'] != 'trainer':
-        conn.close()
-        return err('姐妹团绑定不参与自动解散，无需设置豁免', 409)
-    conn.execute('UPDATE bindings SET auto_unbind_excluded=? WHERE id=?', (exempted, bid))
-    conn.commit()
-    conn.close()
-    log_operation('admin', None, 'auto_unbind_exempt', info['bind_type'],
-                  info['trainer_uid'], info['trainee_uid'],
-                  '开启自动解散豁免' if exempted else '取消自动解散豁免')
-    return ok({'exempted': exempted})
 
 
 @app.post('/api/rewards/grant-week')
@@ -2508,11 +2484,7 @@ def dashboard_summary():
             continue
         # 解散原因归类（从备注解析）
         note = b['note'] or ''
-        if '自动解散：明确离职' in note:
-            reason = '自动解散（明确离职）'
-        elif '自动解散：' in note:
-            reason = '自动解散（连续无活跃）'
-        elif '系统判定解散：留存字段为空' in note:
+        if '系统判定解散：留存字段为空' in note:
             reason = '妹妹未留存（系统）'
         elif '系统判定解散：培训师未留存' in note:
             reason = '培训师未留存（系统）'
@@ -3139,7 +3111,7 @@ def refresh_trainee(tid):
                nickname=COALESCE(NULLIF(?, ''), nickname), updated_at=CURRENT_TIMESTAMP WHERE id=?""",
             (hall, nick, tid))
     retained, prev = record_trainee_query(conn, t['uid'], r, r_last)
-    # 单人刷新只更新数据；自动解散由全量刷新按完整周规则处理
+    # 妹妹不再由系统自动解散（由用户自行解散）
     sync_pending_rewards(conn, tid)
     conn.commit()
     conn.close()
@@ -3288,9 +3260,9 @@ def uid_lookup():
 
 @app.post('/api/admin/refresh-all-trainees')
 def refresh_all_trainees_api():
-    """手动触发全量刷新；自动解散仍只在周一按完整周规则执行（明确离职除外）"""
-    queried, errors, auto_unbound = refresh_all_bound_trainees()
-    return ok({'queried': len(queried), 'errors': errors, 'auto_unbound': auto_unbound})
+    """手动触发：刷新全部生效绑定学员的当周等级（名额/奖励判定用）"""
+    queried, errors = refresh_all_bound_trainees()
+    return ok({'queried': len(queried), 'errors': errors})
 
 
 # ────────────────────────────────────────────── 生态分（队长生态管理）
@@ -3592,60 +3564,14 @@ WEEKLY_REFRESH_HOUR = 9      # 09:00 后执行
 WEEKLY_REFRESH_STATE = os.path.join(PROJECT_ROOT, 'data', 'weekly_refresh_status.json')
 
 
-def _auto_unbind_reason(binding, current, last, now=None):
-    if binding['auto_unbind_excluded'] or binding['bind_type'] != 'trainer':
-        return None
-
-    if current.get('found') and current.get('last_leave_time'):
-        leave = str(current['last_leave_time']).strip()
-        try:
-            leave_day = datetime.fromisoformat(leave.replace('/', '-')[:10]).date()
-            if leave_day >= _local_date(binding['bound_at']):
-                return f'自动解散：明确离职（{leave}）'
-        except (TypeError, ValueError):
-            pass
-
-    now = now or datetime.now()
-    if now.weekday() != WEEKLY_REFRESH_DAY or not last or not last.get('found') or not current.get('found'):
-        return None
-    last_monday = (now - timedelta(days=now.weekday() + 7)).date()
-    if _local_date(binding['bound_at']) >= last_monday:
-        return None
-
-    def empty(value):
-        return not str(value or '').strip() or str(value).strip() == '-'
-
-    def inactive(data):
-        return (int(data.get('week_schedule_days') or 0) == 0
-                and int(data.get('daily_task_count') or 0) == 0
-                and empty(data.get('schedule_hall'))
-                and empty(data.get('auth_hall'))
-                and empty(data.get('week_level')))
-
-    if inactive(last) and inactive(current):
-        last_sunday = last_monday + timedelta(days=6)
-        return f'自动解散：{last_monday} 至 {last_sunday} 无排档、无任务、无大厅、无等级，本周复查仍未改善'
-    return None
-
-
-def _apply_auto_unbind(conn, binding, reason):
-    note = (binding['note'] or '') + ('；' if binding['note'] else '') + reason
-    cur = conn.execute(
-        'UPDATE bindings SET unbound_at=CURRENT_TIMESTAMP, note=? WHERE id=? AND unbound_at IS NULL',
-        (note, binding['binding_id']))
-    conn.commit()
-    return cur.rowcount == 1
-
-
 @serialized_query
 def refresh_all_bound_trainees():
-    """并发刷新全部生效绑定人员；培训师绑定满足完整周规则时自动解散"""
+    """逐个实时查询所有生效绑定的学员+侧方（培训师/姐姐），落库当月等级、留存并重算奖励"""
     conn = get_db()
     rows = conn.execute(
-        '''SELECT b.id AS binding_id, b.*, t.uid, t.nickname, tr.uid AS side_uid
+        '''SELECT DISTINCT t.id AS trainee_id, t.uid, t.nickname
            FROM bindings b JOIN trainees t ON t.id = b.trainee_id
-           JOIN trainers tr ON tr.id = b.trainer_id
-           WHERE b.unbound_at IS NULL ORDER BY t.uid, b.id''').fetchall()
+           WHERE b.unbound_at IS NULL ORDER BY t.uid''').fetchall()
     sides = conn.execute(
         '''SELECT DISTINCT tr.uid, tr.nickname
            FROM bindings b JOIN trainers tr ON tr.id = b.trainer_id
@@ -3653,13 +3579,11 @@ def refresh_all_bound_trainees():
     conn.close()
 
     from concurrent.futures import ThreadPoolExecutor, as_completed
+    import threading
 
     heal_lock = threading.Lock()
     healed = [False]
     last_start, last_end = _last_week_range()
-    bindings_by_uid = {}
-    for b in rows:
-        bindings_by_uid.setdefault(b['uid'], []).append(b)
 
     def _query(uid, need_last=False):
         """每线程独立爬虫会话；Cookie 过期时加锁重登一次后重试。返回 (r, r_last, errmsg)"""
@@ -3686,7 +3610,7 @@ def refresh_all_bound_trainees():
                 pass
         return r, r_last, None
 
-    queried, errors, auto_unbound = [], [], []
+    queried, errors = [], []
 
     # 先刷侧方（留存判定供奖励拦截用），4 路并发；DB 写操作全部在主线程串行
     with ThreadPoolExecutor(max_workers=4) as pool:
@@ -3702,31 +3626,22 @@ def refresh_all_bound_trainees():
             conn.close()
 
     with ThreadPoolExecutor(max_workers=4) as pool:
-        futures = {pool.submit(_query, uid, True): items[0] for uid, items in bindings_by_uid.items()}
+        futures = {pool.submit(_query, b['uid'], True): b for b in rows}
         for fut in as_completed(futures):
-            sample = futures[fut]
+            b = futures[fut]
             r, r_last, errmsg = fut.result()
             if r is None:
-                errors.append({'uid': sample['uid'], 'nickname': sample['nickname'], 'msg': errmsg})
+                errors.append({'uid': b['uid'], 'nickname': b['nickname'], 'msg': errmsg})
                 continue
             conn = get_db()
-            record_trainee_query(conn, sample['uid'], r, r_last)
+            retained, prev = record_trainee_query(conn, b['uid'], r, r_last)
             if r.get('found'):
-                for b in bindings_by_uid[sample['uid']]:
-                    reason = _auto_unbind_reason(b, r, r_last)
-                    if reason and _apply_auto_unbind(conn, b, reason):
-                        auto_unbound.append({
-                            'binding_id': b['binding_id'], 'uid': b['uid'],
-                            'nickname': b['nickname'], 'reason': reason,
-                        })
-                        log_operation('system', None, 'auto_unbind', b['bind_type'],
-                                      b['side_uid'], b['uid'], reason)
-                sync_pending_rewards(conn, sample['trainee_id'])
-                queried.append({'uid': sample['uid'], 'nickname': sample['nickname'], 'week_level': r.get('week_level', '')})
+                sync_pending_rewards(conn, b['trainee_id'])
+                queried.append({'uid': b['uid'], 'nickname': b['nickname'], 'week_level': r.get('week_level', '')})
             else:
-                errors.append({'uid': sample['uid'], 'nickname': sample['nickname'], 'msg': r.get('msg', '未查到数据')})
+                errors.append({'uid': b['uid'], 'nickname': b['nickname'], 'msg': r.get('msg', '未查到数据')})
             conn.close()
-    return queried, errors, auto_unbound
+    return queried, errors
 
 
 def _weekly_refresh_loop():
@@ -3744,15 +3659,14 @@ def _weekly_refresh_loop():
                     pass
                 if state.get('last_week') != week_key:
                     print(f'[WeeklyRefresh] 开始本周({week_key})学员刷新…', flush=True)
-                    queried, errors, auto_unbound = refresh_all_bound_trainees()
+                    queried, errors = refresh_all_bound_trainees()
                     print(f'[WeeklyRefresh] 开始同步毕业妹妹本周与上周数据…', flush=True)
                     from member_weekly_sync import sync as sync_member_weekly
                     sync_member_weekly(weeks=2)
                     with open(WEEKLY_REFRESH_STATE, 'w', encoding='utf-8') as f:
                         json.dump({'last_week': week_key, 'ran_at': now.strftime('%Y-%m-%d %H:%M:%S'),
-                                   'queried': len(queried), 'errors': len(errors),
-                                   'auto_unbound': len(auto_unbound)}, f, ensure_ascii=False)
-                    print(f'[WeeklyRefresh] 完成: {len(queried)} 人, 失败 {len(errors)}, 自动解散 {len(auto_unbound)} 条', flush=True)
+                                   'queried': len(queried), 'errors': len(errors)}, f, ensure_ascii=False)
+                    print(f'[WeeklyRefresh] 完成: {len(queried)} 人, 失败 {len(errors)}', flush=True)
         except Exception as e:
             print(f'[WeeklyRefresh-ERROR] {e}', flush=True)
         time.sleep(1800)
