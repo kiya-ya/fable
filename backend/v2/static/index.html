@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2f2118">
+  <title>培训师工作台 2.0 · 真实 API 联调</title>
+  <link rel="stylesheet" href="/v2/style.css">
+</head>
+<body class="live-booting">
+  <div id="page-progress" class="page-progress active" role="progressbar" aria-label="页面加载进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="12"><i></i></div>
+  <a class="skip-link" href="#main-content">跳到主要内容</a>
+  <svg class="svg-defs" aria-hidden="true">
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="m3 11 9-8 9 8v9a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="i-gift" viewBox="0 0 24 24"><path d="M3 8h18v4H3zM5 12h14v9H5zM12 8v13M7.5 8C5 8 4 6.5 4.7 5.2 6 3.3 9 5 12 8M16.5 8C19 8 20 6.5 19.3 5.2 18 3.3 15 5 12 8"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M4 4h6a3 3 0 0 1 3 3v13a3 3 0 0 0-3-2H4zM20 4h-6a3 3 0 0 0-3 3v13a3 3 0 0 1 3-2h6z"/></symbol>
+    <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 20v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 10a4 4 0 1 0 0-8 4 4 0 0 0 0 8M22 20v-2a4 4 0 0 0-3-3.87M16 2.13a4 4 0 0 1 0 7.75"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 7v5h-5M4 17v-5h5M6.1 8a7 7 0 0 1 11.4-1L20 12M4 12l2.5 5a7 7 0 0 0 11.4-1"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/></symbol>
+    <symbol id="i-logout" viewBox="0 0 24 24"><path d="M10 17l5-5-5-5M15 12H3M14 3h5a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7h.01"/></symbol>
+    <symbol id="i-history" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-spark" viewBox="0 0 24 24"><path d="m12 3 1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></symbol>
+  </svg>
+
+  <div id="app-shell">
+    <aside class="sidebar" aria-label="主导航">
+      <div class="brand">
+        <img src="/v2/assets/logo.jpg" alt="点点开黑">
+        <div><strong>点点开黑</strong><span>培训师工作台</span></div>
+      </div>
+      <div class="preview-pill"><span></span>2.0 候选版 · 真实 API 联调</div>
+      <nav class="side-nav">
+        <button class="nav-item active" data-view="home" aria-current="page"><svg><use href="#i-home"/></svg><span>我的带教</span></button>
+        <button class="nav-item" data-view="bind"><svg><use href="#i-plus"/></svg><span>绑定新妹妹</span></button>
+        <button class="nav-item" data-view="rewards"><svg><use href="#i-gift"/></svg><span>奖励与历史</span><b id="reward-nav-count">2</b></button>
+        <button class="nav-item" data-view="rules"><svg><use href="#i-book"/></svg><span>规则与帮助</span></button>
+      </nav>
+      <div class="side-cycle">
+        <div class="side-cycle-top"><svg><use href="#i-shield"/></svg><span>奖励周期保护</span></div>
+        <p>每位妹妹仅有一个 4 周奖励窗口，重绑不会重置。</p>
+        <button class="text-link" data-view="rules">查看规则 <span>→</span></button>
+      </div>
+      <div class="side-user">
+        <div class="avatar">思</div>
+        <div><strong>思思仙女</strong><span>UID 91001</span></div>
+        <button class="icon-btn" id="side-menu" aria-label="账户菜单"><svg><use href="#i-menu"/></svg></button>
+      </div>
+    </aside>
+
+    <header class="mobile-header">
+      <div class="brand"><img src="/v2/assets/logo.jpg" alt="点点开黑"><div><strong>培训师工作台</strong><span>思思仙女 · 91001</span></div></div>
+      <button class="icon-btn" id="mobile-menu" aria-label="账户菜单"><svg><use href="#i-menu"/></svg></button>
+    </header>
+
+    <main class="main-content" id="main-content">
+      <div class="preview-notice"><svg><use href="#i-info"/></svg><span>这是 2.0 真实 API 联调环境，与当前系统共用账号和业务数据，请谨慎操作。</span><button id="show-login">查看登录页</button></div>
+
+      <section class="view active" id="view-home" aria-labelledby="home-title">
+        <div class="page-heading">
+          <div><p class="eyebrow">MY MENTORSHIP</p><h1 id="home-title">下午好，思思仙女</h1><p>把每一次陪伴，都变成新人看得见的成长。</p></div>
+          <button class="btn secondary desktop-only" id="refresh-data"><svg><use href="#i-refresh"/></svg>刷新数据</button>
+        </div>
+
+        <section class="hero-panel" aria-label="名额概览">
+          <div class="hero-copy">
+            <span class="hero-kicker"><svg><use href="#i-spark"/></svg>本周带教概览</span>
+            <h2>正在陪伴 <strong id="hero-used">3</strong> 位妹妹成长</h2>
+            <p>基础名额 2 人，学员等级为你带来额外名额。名额每月按活跃等级重新计算。</p>
+            <button class="btn hero-btn" data-view="bind"><svg><use href="#i-plus"/></svg>绑定新妹妹</button>
+          </div>
+          <div class="quota-visual">
+            <div class="quota-ring" id="quota-ring"><div><strong id="quota-used">3</strong><span>/ 5 人已绑定</span></div></div>
+            <span id="quota-available">还可绑定 2 人</span>
+          </div>
+          <div class="hero-decoration" aria-hidden="true"><i></i><i></i><i></i></div>
+        </section>
+
+        <div class="metric-strip">
+          <div><span class="metric-icon amber"><svg><use href="#i-users"/></svg></span><p>名额构成<small>基础 2 + 额外 3</small></p><strong>5</strong></div>
+          <div><span class="metric-icon green"><svg><use href="#i-clock"/></svg></span><p>进行中奖励<small>同一 UID 仅计算一次</small></p><strong id="active-reward-count">3</strong></div>
+          <div><span class="metric-icon purple"><svg><use href="#i-gift"/></svg></span><p>待确认奖励<small>本周一统计数据</small></p><strong>2 档</strong></div>
+        </div>
+
+        <section class="section-block">
+          <div class="section-heading">
+            <div><h2>我的妹妹</h2><p>点击卡片查看周数据、奖励周期或解散绑定</p></div>
+            <label class="search-box"><svg><use href="#i-search"/></svg><input id="trainee-search" type="search" placeholder="搜索昵称或 UID" aria-label="搜索妹妹"></label>
+          </div>
+          <div class="trainee-grid" id="trainee-list"></div>
+          <div class="empty-state hidden" id="trainee-empty"><svg><use href="#i-search"/></svg><h3>没有找到相关妹妹</h3><p>试试搜索其他昵称或 UID。</p></div>
+        </section>
+      </section>
+
+      <section class="view" id="view-bind" aria-labelledby="bind-title">
+        <div class="page-heading">
+          <div><p class="eyebrow">NEW CONNECTION</p><h1 id="bind-title">绑定新妹妹</h1><p>先核验，再确认。每一步都清楚知道奖励如何计算。</p></div>
+        </div>
+        <div class="bind-layout">
+          <section class="form-panel">
+            <div class="step-indicator"><div class="active"><b>1</b><span>输入 UID</span></div><i></i><div><b>2</b><span>资格核验</span></div><i></i><div><b>3</b><span>确认绑定</span></div></div>
+            <form id="lookup-form">
+              <label class="field-label" for="bind-uid">妹妹 UID</label>
+              <div class="uid-input-row"><input id="bind-uid" inputmode="numeric" autocomplete="off" placeholder="请输入妹妹 UID" aria-describedby="uid-help"><button class="btn primary" type="submit"><svg><use href="#i-search"/></svg>查询</button></div>
+              <p class="field-help" id="uid-help">培训师固定为当前登录的「思思仙女」。演示可输入 80004、80005、80006 或 80007。</p>
+            </form>
+            <div id="lookup-result" class="lookup-result" aria-live="polite"></div>
+          </section>
+          <aside class="bind-guide">
+            <span class="guide-icon"><svg><use href="#i-shield"/></svg></span>
+            <h3>绑定前，系统会检查</h3>
+            <ul><li>是否处于新人保护期</li><li>是否为不可绑定的精英队长</li><li>是否存在姐妹团或培训师冲突</li><li>你的当前名额是否充足</li><li>首次奖励窗口及剩余周数</li></ul>
+            <div class="guide-note"><strong>为什么查询后还要确认？</strong><p>避免输错 UID，也让你提前看到这次绑定沿用哪个奖励周期。</p></div>
+          </aside>
+        </div>
+      </section>
+
+      <section class="view" id="view-rewards" aria-labelledby="rewards-title">
+        <div class="page-heading">
+          <div><p class="eyebrow">REWARDS & HISTORY</p><h1 id="rewards-title">奖励与历史</h1><p>奖励跟着妹妹的唯一周期走，不随换绑重新开始。</p></div>
+        </div>
+        <section class="reward-summary">
+          <div><span>当前唯一奖励窗口</span><strong>2026.11.09 — 2026.12.07</strong><p>以每位妹妹各自的首次绑定为准</p></div>
+          <div class="reward-summary-stat"><span>待确认</span><strong>2<small>档</small></strong></div>
+          <div class="reward-summary-stat"><span>已发放</span><strong>4<small>档</small></strong></div>
+        </section>
+        <div class="segmented" role="tablist" aria-label="奖励状态"><button class="active" data-reward-filter="pending" role="tab" aria-selected="true">待确认奖励</button><button data-reward-filter="granted" role="tab" aria-selected="false">已发放奖励</button></div>
+        <div id="reward-list" class="reward-list"></div>
+        <section class="history-section">
+          <div class="section-heading"><div><h2><svg><use href="#i-history"/></svg>历史培训师绑定</h2><p>只读记录 · 用于核对原培训师和奖励归属</p></div></div>
+          <div id="history-list" class="history-list"></div>
+        </section>
+      </section>
+
+      <section class="view" id="view-rules" aria-labelledby="rules-title">
+        <div class="page-heading">
+          <div><p class="eyebrow">POLICY & SUPPORT</p><h1 id="rules-title">规则与帮助</h1><p>把复杂规则讲清楚，绑定和奖励都不用猜。</p></div>
+        </div>
+        <div class="rule-deck-wrap">
+          <p class="deck-instruction">点击后方露出的卡片，或点击下方圆点切换</p>
+          <div class="rule-deck" id="rule-deck" tabindex="0" role="group" aria-roledescription="carousel" aria-label="规则卡片，点击后方卡片或使用左右方向键切换">
+            <article class="rule-card rule-deck-card" data-rule-card="0"><span class="rule-number" aria-hidden="true">01</span><svg><use href="#i-users"/></svg><h2>名额怎么增加</h2><p>通过培训师考试获得 2 个基础名额。学员在排档周达到初银、银牌、金牌各增加 1 个额外名额，总名额最多 5 人。</p><ul><li>初银 +1，银牌再 +1，金牌再 +1</li><li>当月达标当月生效，次月重新计算</li><li>姐妹团名额与培训师名额独立</li></ul><span class="deck-hint">点击后方卡片继续 →</span></article>
+            <article class="rule-card accent rule-deck-card" data-rule-card="1"><span class="rule-number" aria-hidden="true">02</span><svg><use href="#i-gift"/></svg><h2>奖励只有 4 周</h2><p>从首次绑定次周周一开始，连续计算 4 周。解散、重绑或换培训师都不会得到新的周期。</p><div class="anti-abuse"><strong>堵住“重绑刷 7 周”</strong><p>第 3 周解散、第 4 周重绑，也只能沿用首次窗口，不能再加 4 周。</p></div><span class="deck-hint">任务次数看上周，牌子看当周</span></article>
+            <article class="rule-card rule-deck-card" data-rule-card="2"><span class="rule-number" aria-hidden="true">03</span><svg><use href="#i-shield"/></svg><h2>绑定资格核验</h2><p>输入 UID 后先查询，再确认绑定。系统会核对妹妹和当前培训师双方状态。</p><ul><li>妹妹须在保护期内，精英队长不可绑定</li><li>检查姐妹团冲突、已有生效绑定和剩余名额</li><li>历史换绑可查看原培训师和奖励归属</li></ul><span class="deck-hint">先查询，后确认，避免误绑</span></article>
+            <article class="rule-card accent rule-deck-card" data-rule-card="3"><span class="rule-number" aria-hidden="true">04</span><svg><use href="#i-clock"/></svg><h2>解散怎么判定</h2><p>仅培训师绑定按首次绑定周期自动解散，姐妹团不自动解散。周期内无论是否排档、进厅，都不会因活跃数据自动解散。</p><ul><li>第 5 周到期后，在周一刷新或手动全量刷新时解散</li><li>到期只看绑定时间，UID 查询失败不影响</li><li>周期内可手动解散，历史绑定与奖励保留</li></ul><span class="deck-hint">活跃待观察 ≠ 自动解散</span></article>
+            <article class="rule-card rule-deck-card" data-rule-card="4"><span class="rule-number" aria-hidden="true">05</span><svg><use href="#i-book"/></svg><h2>数据与操作说明</h2><p>奖励导出仅包含首次窗口内且累计未满 4 周的生效培训师绑定；重绑不会重复进入。</p><ul><li>刷新同步昵称、大厅、任务、排档和生态分</li><li>生态分看最近 4 周，比较妹妹是否持续进步</li><li>待发奖励可预览修改；历史区域只读，发放操作需确认</li></ul><span class="deck-hint">点击学员卡片看数据，右上角可回顶部</span></article>
+          </div>
+          <div class="rule-deck-controls"><div class="rule-dots" role="group" aria-label="选择规则卡片"><button class="active" data-rule-dot="0" aria-label="第 1 张：名额规则"></button><button data-rule-dot="1" aria-label="第 2 张：奖励规则"></button><button data-rule-dot="2" aria-label="第 3 张：绑定资格"></button><button data-rule-dot="3" aria-label="第 4 张：解散判定"></button><button data-rule-dot="4" aria-label="第 5 张：数据与操作"></button></div></div>
+          <p class="sr-only" id="rule-live" aria-live="polite"></p>
+        </div>
+        <section class="timeline-panel">
+          <div class="section-heading"><div><h2>一位妹妹的完整带教周期</h2><p>周期内可手动解散；第 5 周到期自动解散</p></div></div>
+          <div class="cycle-timeline"><div><b>绑定日</b><span>查询资格并确认</span><small>不直接开始计算奖励周</small></div><div><b>次周周一</b><span>奖励窗口开始</span><small>第 1 周</small></div><div><b>第 2–4 周</b><span>按周统计奖励</span><small>重绑沿用原窗口</small></div><div class="end"><b>第 5 周周一</b><span>周期结束</span><small>自动解散，历史保留</small></div></div>
+        </section>
+        <section class="support-panel">
+          <div><p class="eyebrow">NEED HELP?</p><h2>遇到问题，随时联系我们</h2><p>绑定失败、数据未更新或奖励有疑问，请带上双方 UID 和截图。</p><span class="support-tip">初始密码为 UID 后 5 位，首次登录后请及时修改。</span></div>
+          <div class="qr-group"><figure><img src="/v2/assets/wutong.png" alt="梧桐联系二维码"><figcaption>联系梧桐</figcaption></figure><figure><img src="/v2/assets/ludeng.png" alt="卢登联系二维码"><figcaption>联系卢登</figcaption></figure></div>
+        </section>
+      </section>
+
+      <footer class="page-footer"><span>点点开黑 · 培训师工作台预览</span><span>design by Ludeng</span></footer>
+    </main>
+
+    <nav class="bottom-nav" aria-label="移动端主导航">
+      <button class="nav-item active" data-view="home" aria-current="page"><svg><use href="#i-home"/></svg><span>带教</span></button>
+      <button class="nav-item" data-view="bind"><svg><use href="#i-plus"/></svg><span>绑定</span></button>
+      <button class="nav-item" data-view="rewards"><svg><use href="#i-gift"/></svg><span>奖励</span><b id="mobile-reward-count">2</b></button>
+      <button class="nav-item" data-view="rules"><svg><use href="#i-book"/></svg><span>规则</span></button>
+    </nav>
+    <button id="back-top" class="back-top hidden" aria-label="一键回到顶部" title="回到顶部"><svg><use href="#i-arrow"/></svg><span>顶部</span></button>
+  </div>
+
+  <div class="modal-mask hidden" id="trainee-modal" role="dialog" aria-modal="true" aria-labelledby="trainee-modal-title">
+    <div class="modal-card modal-wide"><button class="modal-close icon-btn" data-close="trainee-modal" aria-label="关闭"><svg><use href="#i-x"/></svg></button><div id="trainee-detail"></div></div>
+  </div>
+  <div class="modal-mask hidden" id="confirm-modal" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+    <div class="modal-card modal-small"><span class="warning-icon"><svg><use href="#i-info"/></svg></span><h2 id="confirm-title">确认解散绑定？</h2><p id="confirm-copy"></p><div class="modal-actions"><button class="btn secondary" data-close="confirm-modal">再想想</button><button class="btn danger" id="confirm-unbind">确认解散</button></div></div>
+  </div>
+  <div class="modal-mask hidden" id="account-modal" role="dialog" aria-modal="true" aria-labelledby="account-title">
+    <div class="modal-card modal-small"><button class="modal-close icon-btn" data-close="account-modal" aria-label="关闭"><svg><use href="#i-x"/></svg></button><h2 id="account-title">账户设置</h2><div class="account-profile"><div class="avatar">思</div><div><strong>思思仙女</strong><p>UID 91001 · 培训师</p></div></div><button class="menu-action" id="change-password"><svg><use href="#i-lock"/></svg><span>修改密码<small>演示交互，不会修改真实密码</small></span><svg><use href="#i-arrow"/></svg></button><button class="menu-action" id="account-refresh"><svg><use href="#i-refresh"/></svg><span>刷新全部数据<small>模拟同步昵称、大厅和周数据</small></span><svg><use href="#i-arrow"/></svg></button><button class="menu-action danger-text" id="account-login"><svg><use href="#i-logout"/></svg><span>查看登录页</span><svg><use href="#i-arrow"/></svg></button></div>
+  </div>
+  <div class="modal-mask hidden" id="password-modal" role="dialog" aria-modal="true" aria-labelledby="password-title">
+    <form class="modal-card modal-small" id="password-form"><button class="modal-close icon-btn" type="button" data-close="password-modal" aria-label="关闭"><svg><use href="#i-x"/></svg></button><h2 id="password-title">修改密码</h2><label class="field-label">原密码<input type="password" required autocomplete="current-password" placeholder="输入原密码"></label><label class="field-label">新密码<input id="new-password" type="password" required minlength="6" autocomplete="new-password" placeholder="至少 6 位"></label><p class="field-help">这是预览表单，提交仅展示成功反馈。</p><div class="modal-actions"><button class="btn secondary" type="button" data-close="password-modal">取消</button><button class="btn primary" type="submit">确认修改</button></div></form>
+  </div>
+
+  <div class="login-screen hidden" id="login-screen">
+    <div class="login-aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="login-particles" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+    <div class="login-orbit" aria-hidden="true"><i></i><i></i><b></b></div>
+    <div class="login-brand"><img src="/v2/assets/logo.jpg" alt="点点开黑"><span>点点开黑</span></div>
+    <div class="login-layout">
+      <section class="login-story"><span class="hero-kicker"><svg><use href="#i-spark"/></svg>培训师工作台 · 全新预览</span><h1><span>把每一位新人，</span><span>带成能独当一面的王牌。</span></h1><p>名额、绑定、奖励与成长记录，在一个清晰的工作台里完成。</p><div class="story-points"><span><svg><use href="#i-check"/></svg>4 周周期一目了然</span><span><svg><use href="#i-check"/></svg>绑定资格提前核验</span><span><svg><use href="#i-check"/></svg>历史奖励清楚可追溯</span></div></section>
+      <form class="login-card" id="login-form" novalidate><p class="eyebrow">WELCOME BACK</p><h2>欢迎回来</h2><p>使用 UID 和密码进入培训师工作台</p><label class="field-label">UID<input id="login-uid" inputmode="numeric" autocomplete="username" required></label><label class="field-label">密码<input id="login-password" type="password" autocomplete="current-password" aria-describedby="login-error" required></label><label class="field-label hidden" id="login-nickname-row">昵称（首次登录）<input id="login-nickname" autocomplete="nickname" placeholder="无法自动获取昵称时请填写"></label><p class="login-error hidden" id="login-error" role="alert"></p><button class="btn primary login-submit" type="submit"><span id="login-submit-label">进入培训师工作台</span><svg><use href="#i-arrow"/></svg></button><span class="login-tip">请输入真实 UID 和密码；登录限流与安全令牌已启用</span></form>
+    </div>
+    <button class="login-back" id="login-back">不登录，直接返回预览 →</button>
+    <div class="login-transition" aria-hidden="true"><div><img src="/v2/assets/logo.jpg" alt=""><strong>正在进入培训师工作台</strong><span class="transition-track"><i></i></span><svg><use href="#i-arrow"/></svg></div></div>
+  </div>
+  <div class="toast hidden" id="toast" role="status" aria-live="polite"><svg><use href="#i-check"/></svg><span></span></div>
+  <script src="/v2/app.js"></script>
+  <script src="/v2/live.js"></script>
+</body>
+</html>

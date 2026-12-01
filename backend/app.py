@@ -361,7 +361,7 @@ def _auth_guard():
         return None
     if session.get('admin'):
         return None
-    if session.get('portal_trainer_id') and path in PORTAL_ALLOWED_APIS:
+    if session.get('portal_trainer_id') and (path in PORTAL_ALLOWED_APIS or path.startswith('/api/v2/')):
         return None
     if path.startswith('/api/'):
         return jsonify({'ok': False, 'msg': '未登录或登录已过期'}, ), 401
@@ -3801,8 +3801,9 @@ def _keepalive_loop():
 # ────────────────────────────────────────────── 启动
 
 init_trainer_db()
-threading.Thread(target=_keepalive_loop, daemon=True).start()
-threading.Thread(target=_weekly_refresh_loop, daemon=True).start()
+if os.environ.get('TRAINER_DISABLE_BACKGROUND') != '1':
+    threading.Thread(target=_keepalive_loop, daemon=True).start()
+    threading.Thread(target=_weekly_refresh_loop, daemon=True).start()
 
 if __name__ == '__main__':
     app.run(

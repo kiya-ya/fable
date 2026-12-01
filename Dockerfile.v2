@@ -1,0 +1,28 @@
+FROM docker.m.daocloud.io/library/python:3.11-slim
+
+ENV TZ=Asia/Shanghai
+RUN sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.list.d/debian.sources \
+    && apt-get update \
+    && apt-get install -y --no-install-recommends tzdata libgl1 libglib2.0-0 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+COPY requirements.txt .
+COPY .wheelhouse /wheelhouse
+RUN --mount=type=cache,target=/root/.cache/pip sh -c '\
+    if [ -f /wheelhouse/ddddocr-1.6.1-py3-none-any.whl ]; then \
+        pip install --no-index --no-deps --find-links=/wheelhouse ddddocr==1.6.1 numpy==2.4.6 onnxruntime==1.32.0 opencv-python-headless==5.1.0.95; \
+    fi; \
+    pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/'
+
+COPY crawler/ crawler/
+COPY backend/ backend/
+RUN mkdir -p data
+
+EXPOSE 5002
+ENV V2_HOST=0.0.0.0 \
+    V2_PORT=5002 \
+    V2_SECURE_COOKIE=1 \
+    TRAINER_DISABLE_BACKGROUND=1
+
+CMD ["python", "-X", "utf8", "backend/v2/app.py"]
