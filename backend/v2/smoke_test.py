@@ -9,7 +9,7 @@ from werkzeug.security import generate_password_hash
 
 BASE = os.environ.get('V2_TEST_URL', 'http://127.0.0.1:5002')
 DB = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'stats.db'))
-UIDS = ('990001', '990002')
+UIDS = ('990001', '990002', '990003')
 passed = failed = 0
 
 
@@ -25,20 +25,23 @@ def check(name, condition, detail=''):
 
 def cleanup():
     conn = sqlite3.connect(DB)
-    conn.execute('DELETE FROM bindings WHERE trainer_id IN (SELECT id FROM trainers WHERE uid IN (?,?))', UIDS)
-    conn.execute('DELETE FROM reward_grants WHERE trainer_id IN (SELECT id FROM trainers WHERE uid IN (?,?))', UIDS)
-    conn.execute('DELETE FROM operation_log WHERE actor_uid IN (?,?) OR trainer_uid IN (?,?)', (*UIDS, *UIDS))
-    conn.execute('DELETE FROM trainers WHERE uid IN (?,?)', UIDS)
+    marks = ','.join('?' * len(UIDS))
+    conn.execute(f'DELETE FROM bindings WHERE trainer_id IN (SELECT id FROM trainers WHERE uid IN ({marks}))', UIDS)
+    conn.execute(f'DELETE FROM reward_grants WHERE trainer_id IN (SELECT id FROM trainers WHERE uid IN ({marks}))', UIDS)
+    conn.execute(f'DELETE FROM operation_log WHERE actor_uid IN ({marks}) OR trainer_uid IN ({marks})', (*UIDS, *UIDS))
+    conn.execute(f'DELETE FROM trainers WHERE uid IN ({marks})', UIDS)
     conn.commit()
     conn.close()
 
 
 def create_users():
     conn = sqlite3.connect(DB)
-    for uid in UIDS:
+    for uid in UIDS[:2]:
         conn.execute('''INSERT INTO trainers (uid,nickname,hall_name,role,base_slots,note,password_hash)
                         VALUES (?,?,'测试大厅','trainer',2,'2.0安全测试',?)''',
                      (uid, f'安全测试{uid}', generate_password_hash('test-v2')))
+    conn.execute('''INSERT INTO trainers (uid,nickname,hall_name,role,base_slots,note,password_hash)
+                    VALUES ('990003','首次改密测试','测试大厅','trainer',2,'2.0安全测试',NULL)''')
     conn.commit()
     conn.close()
 
@@ -99,6 +102,27 @@ try:
     response = post(session, '/api/portal/logout', token, json={})
     check('退出登录', response.ok, response.text)
 
+    print('== 首次登录强制改密 ==')
+    initial = requests.Session()
+    initial_token = csrf(initial)
+    response = post(initial, '/api/portal/login', initial_token,
+                    json={'uid': '990003', 'password': '90003'})
+    check('初始账号登录返回强制改密标记', response.ok
+          and response.json().get('needs_password_change') is True, response.text)
+    response = post(initial, '/api/portal/bind', initial_token, json={'trainee_uid': ''})
+    check('未改密时业务接口拒绝执行', response.status_code == 403, response.text)
+    response = post(initial, '/api/portal/change-password', initial_token,
+                    json={'old_password': 'bad', 'new_password': 'secure-v2'})
+    check('错误原密码不能解除限制', response.status_code == 401, response.text)
+    response = post(initial, '/api/portal/change-password', initial_token,
+                    json={'old_password': '90003', 'new_password': 'secure-v2'})
+    check('正确改密成功', response.ok, response.text)
+    response = initial.get(f'{BASE}/api/portal/me', timeout=10)
+    check('改密后会话解除强制标记', response.ok
+          and response.json().get('needs_password_change') is False, response.text)
+    response = post(initial, '/api/portal/bind', initial_token, json={'trainee_uid': ''})
+    check('改密后业务接口恢复服务端校验', response.status_code == 400, response.text)
+
     print('== 登录限流 ==')
     rate_uid = str(int(time.time() * 1000))
     limited = requests.Session()
@@ -116,7 +140,7 @@ try:
 
     print('== 限流单元边界 ==')
     sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-    from security import LoginRateLimiter
+    from security import LoginRateLimiter, SQLiteLoginRateLimiter
     clock = [0.0]
     limiter = LoginRateLimiter(max_attempts=2, window_seconds=10, lock_seconds=20, clock=lambda: clock[0])
     limiter.record_failure('u1', 'ip1')
@@ -133,6 +157,21 @@ try:
     for index in range(3):
         bounded.record_failure(f'user-{index}', 'ip')
     check('限流记录数量受控，防止内存无限增长', len(bounded._records) <= 2, str(len(bounded._records)))
+    import tempfile
+    with tempfile.TemporaryDirectory() as tmp:
+        shared_db = os.path.join(tmp, 'limiter.db')
+        def provider():
+            shared = sqlite3.connect(shared_db)
+            shared.row_factory = sqlite3.Row
+            return shared
+        first = SQLiteLoginRateLimiter(provider, max_attempts=2)
+        second = SQLiteLoginRateLimiter(provider, max_attempts=2)
+        first.record_failure('shared-user', 'ip')
+        check('SQLite 首次失败不锁定', second.retry_after('shared-user', 'ip') == 0)
+        first.record_failure('shared-user', 'ip')
+        check('另一个实例可共享锁定状态', second.retry_after('shared-user', 'ip') > 0)
+        second.record_success('shared-user', 'ip')
+        check('共享成功后清除状态', first.retry_after('shared-user', 'ip') == 0)
 
     print('== 学员详情 UID 路径回归 ==')
     from flask import jsonify, session as flask_session
@@ -158,6 +197,18 @@ try:
         secured = v2_app.security_headers(Response('ok'))
     check('HTTPS 请求自动加入 HSTS', secured.headers.get('Strict-Transport-Security') == 'max-age=86400', str(secured.headers))
     check('生产默认启用 Secure Cookie', v2_app.app.config['SESSION_COOKIE_SECURE'] is True)
+    from backup import create_backup
+    with tempfile.TemporaryDirectory() as tmp:
+        first_backup = create_backup(directory=tmp, keep=1)
+        second_backup = create_backup(directory=tmp, keep=1)
+        backup_conn = sqlite3.connect(second_backup)
+        try:
+            integrity = backup_conn.execute('PRAGMA integrity_check').fetchone()[0]
+        finally:
+            backup_conn.close()
+        check('备份通过 SQLite 完整性检查', os.path.exists(second_backup) and integrity == 'ok')
+        check('备份保留策略自动淘汰旧文件', not os.path.exists(first_backup)
+              and len(os.listdir(tmp)) == 1)
 finally:
     cleanup()
     print(f'\n结果: {passed} passed, {failed} failed')

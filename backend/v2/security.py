@@ -54,6 +54,7 @@ class LoginRateLimiter:
                 record['locked_until'] = now + self.lock_seconds
             self._records[key] = record
             self._prune(now)
+            return record['count'] == self.max_attempts
 
     def record_success(self, uid, remote_addr):
         with self._lock:
@@ -62,6 +63,92 @@ class LoginRateLimiter:
     def reset(self):
         with self._lock:
             self._records.clear()
+
+
+class SQLiteLoginRateLimiter:
+    """基于现有 SQLite WAL 数据库共享限流状态，支持多进程和多实例。"""
+    def __init__(self, db_provider, max_attempts=5, window_seconds=300,
+                 lock_seconds=600, clock=time.time, max_records=10000):
+        self.db_provider = db_provider
+        self.max_attempts = max_attempts
+        self.window_seconds = window_seconds
+        self.lock_seconds = lock_seconds
+        self.clock = clock
+        self.max_records = max_records
+        conn = self.db_provider()
+        conn.execute('''CREATE TABLE IF NOT EXISTS v2_login_attempts (
+            uid TEXT NOT NULL, remote_addr TEXT NOT NULL, first_failed_at REAL NOT NULL,
+            count INTEGER NOT NULL, locked_until REAL NOT NULL, updated_at REAL NOT NULL,
+            PRIMARY KEY (uid, remote_addr))''')
+        conn.commit()
+        conn.close()
+
+    def retry_after(self, uid, remote_addr):
+        now = self.clock()
+        conn = self.db_provider()
+        row = conn.execute(
+            'SELECT * FROM v2_login_attempts WHERE uid=? AND remote_addr=?', (uid, remote_addr)).fetchone()
+        if not row:
+            conn.close()
+            return 0
+        if row['locked_until'] > now:
+            conn.close()
+            return max(1, int(row['locked_until'] - now + 0.999))
+        if now - row['first_failed_at'] >= self.window_seconds:
+            conn.execute('DELETE FROM v2_login_attempts WHERE uid=? AND remote_addr=?', (uid, remote_addr))
+            conn.commit()
+        conn.close()
+        return 0
+
+    def _prune(self, conn, now):
+        conn.execute('''DELETE FROM v2_login_attempts WHERE locked_until<=?
+                        AND ?-first_failed_at>=?''', (now, now, self.window_seconds))
+        excess = conn.execute('SELECT COUNT(*) FROM v2_login_attempts').fetchone()[0] - self.max_records
+        if excess > 0:
+            old = conn.execute('''SELECT uid, remote_addr FROM v2_login_attempts
+                                  ORDER BY first_failed_at LIMIT ?''', (excess,)).fetchall()
+            conn.executemany('DELETE FROM v2_login_attempts WHERE uid=? AND remote_addr=?',
+                             [(row['uid'], row['remote_addr']) for row in old])
+
+    def record_failure(self, uid, remote_addr):
+        now = self.clock()
+        conn = self.db_provider()
+        try:
+            conn.execute('BEGIN IMMEDIATE')
+            row = conn.execute('SELECT * FROM v2_login_attempts WHERE uid=? AND remote_addr=?',
+                               (uid, remote_addr)).fetchone()
+            if not row or now - row['first_failed_at'] >= self.window_seconds:
+                first_failed_at, count = now, 0
+            else:
+                first_failed_at, count = row['first_failed_at'], row['count']
+            count += 1
+            locked_until = now + self.lock_seconds if count >= self.max_attempts else 0
+            conn.execute('''INSERT INTO v2_login_attempts
+                (uid,remote_addr,first_failed_at,count,locked_until,updated_at)
+                VALUES (?,?,?,?,?,?)
+                ON CONFLICT(uid,remote_addr) DO UPDATE SET first_failed_at=excluded.first_failed_at,
+                    count=excluded.count,locked_until=excluded.locked_until,updated_at=excluded.updated_at''',
+                (uid, remote_addr, first_failed_at, count, locked_until, now))
+            self._prune(conn, now)
+            conn.commit()
+            return count == self.max_attempts
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+
+    def record_success(self, uid, remote_addr):
+        conn = self.db_provider()
+        conn.execute('DELETE FROM v2_login_attempts WHERE uid=? AND remote_addr=?', (uid, remote_addr))
+        conn.commit()
+        conn.close()
+
+    def reset(self):
+        conn = self.db_provider()
+        conn.execute('DELETE FROM v2_login_attempts')
+        conn.commit()
+        conn.close()
 
 
 def csrf_token():

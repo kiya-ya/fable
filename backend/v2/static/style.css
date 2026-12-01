@@ -547,8 +547,9 @@ h2 { letter-spacing: -.35px; }
 .login-story .hero-kicker { animation: login-fade-up .6s .15s ease-out both; }
 @keyframes login-fade-up { from { opacity: 0; transform: translateY(18px); } to { opacity: 1; transform: none; } }
 .login-card { --rx: 0deg; --ry: 0deg; transform: perspective(1200px) rotateX(var(--rx)) rotateY(var(--ry)); transform-style: preserve-3d; transition: transform .18s ease-out, box-shadow .25s; animation: login-card-in .8s .25s ease-out both; }
-.login-card { position: relative; isolation: isolate; overflow: hidden; border: 0; outline: none; box-shadow: 0 20px 55px rgba(60,42,26,.12); }
-.login-card::before, .login-card::after { content: none; display: none; }
+.login-card { position: relative; isolation: isolate; overflow: hidden; border: 1px solid rgba(180,140,90,.28); outline: none; box-shadow: 0 20px 55px rgba(60,42,26,.12); }
+.login-card::before { content: none; display: none; }
+.login-card::after { content: ""; position: absolute; top: 0; left: 12%; width: 55%; height: 1px; background: linear-gradient(90deg, transparent, #e8b85d, transparent); }
 .login-card > * { position: relative; z-index: 1; }
 @keyframes login-card-in { from { opacity: 0; translate: 0 25px; } to { opacity: 1; translate: 0 0; } }
 .login-card:hover { box-shadow: 0 24px 60px rgba(77,49,26,.13); }

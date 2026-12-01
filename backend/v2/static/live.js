@@ -50,6 +50,29 @@ function liveMapTrainee(t) {
   };
 }
 
+const closeModalBeforePolicy = closeModal;
+closeModal = function (id) {
+  if (id === 'password-modal' && state.forcePasswordChange) {
+    toast('首次登录需要先设置新密码');
+    return;
+  }
+  closeModalBeforePolicy(id);
+};
+
+function livePasswordPolicy(required) {
+  state.forcePasswordChange = required;
+  if (!required) {
+    $('#password-title').textContent = '修改密码';
+    $('#password-help').textContent = '修改成功后，请使用新密码重新登录。';
+    $$('[data-close="password-modal"]').forEach((el) => el.classList.remove('hidden'));
+    return;
+  }
+  $('#password-title').textContent = '首次登录，请设置新密码';
+  $('#password-help').textContent = '初始密码只能作为首次登录凭证；未完成改密前，业务操作不可用。';
+  $$('[data-close="password-modal"]').forEach((el) => el.classList.add('hidden'));
+  openModal('password-modal');
+}
+
 async function liveLoadSession() {
   try {
     const r = await liveApi('/api/portal/me', { noAuthRedirect: true });
@@ -72,6 +95,8 @@ async function liveLoadSession() {
     $('#home-title').textContent = `下午好，${r.trainer.nickname}`;
     $('#uid-help').textContent = `培训师固定为当前登录的「${r.trainer.nickname}」，请输入需要查询或绑定的妹妹 UID。`;
     renderAll();
+    livePasswordPolicy(Boolean(r.needs_password_change));
+    if (r.needs_password_change) return true;
     await liveLoadRewards();
     return true;
   } catch (error) {
@@ -287,13 +312,18 @@ $('#password-form').addEventListener('submit', (event) => {
   event.stopImmediatePropagation();
   const oldPassword = $$('#password-form input[type=password]')[0].value;
   const newPassword = $('#new-password').value;
+  const submit = $('#password-form button[type=submit]');
+  submit.disabled = true;
   liveApi('/api/portal/change-password', { method: 'POST', body: { old_password: oldPassword, new_password: newPassword } })
-    .then(() => {
+    .then(async () => {
+      livePasswordPolicy(false);
       closeModal('password-modal');
       event.target.reset();
-      toast('密码已修改');
+      await liveLoadRewards();
+      toast('密码已修改，业务功能已解锁');
     })
-    .catch((error) => toast(error.message));
+    .catch((error) => toast(error.message))
+    .finally(() => { submit.disabled = false; });
 }, true);
 
 $('#login-form').addEventListener('submit', async (event) => {
@@ -308,7 +338,7 @@ $('#login-form').addEventListener('submit', async (event) => {
   submit.disabled = true;
   startPageProgress();
   try {
-    await liveApi('/api/portal/login', { method: 'POST', body: { uid, password, nickname } });
+    const loginResult = await liveApi('/api/portal/login', { method: 'POST', body: { uid, password, nickname } });
     submit.classList.add('is-success');
     $('#login-submit-label').textContent = '验证成功，正在进入';
     loginScreen.classList.add('is-entering');
@@ -316,6 +346,7 @@ $('#login-form').addEventListener('submit', async (event) => {
       hideLogin();
       switchView('home');
       await liveLoadSession();
+      if (loginResult.needs_password_change) $('#old-password').value = password;
       submit.disabled = false;
       submit.classList.remove('is-success');
       $('#login-submit-label').textContent = '进入培训师工作台';

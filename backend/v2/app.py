@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+import json
 import os
 import sys
 
@@ -13,10 +14,10 @@ import app as base
 from flask import jsonify, request, send_from_directory, session
 from werkzeug.middleware.proxy_fix import ProxyFix
 
-from security import LoginRateLimiter, csrf_token, security_headers, validate_csrf
+from security import SQLiteLoginRateLimiter, csrf_token, security_headers, validate_csrf
 
 STATIC_DIR = os.path.join(V2_DIR, 'static')
-limiter = LoginRateLimiter(
+limiter = SQLiteLoginRateLimiter(base.get_db,
     max_attempts=int(os.environ.get('V2_LOGIN_MAX_ATTEMPTS', '5')),
     window_seconds=int(os.environ.get('V2_LOGIN_WINDOW_SECONDS', '300')),
     lock_seconds=int(os.environ.get('V2_LOGIN_LOCK_SECONDS', '600')),
@@ -55,6 +56,11 @@ def v2_security_guard():
     csrf_failure = validate_csrf()
     if csrf_failure:
         return csrf_failure
+    if session.get('v2_force_password_change') and request.path.startswith(('/api/portal/', '/api/v2/')):
+        allowed = {'/api/portal/me', '/api/portal/change-password', '/api/portal/logout',
+                   '/api/v2/csrf', '/api/v2/health'}
+        if request.path not in allowed:
+            return _json_error('首次登录需先修改初始密码', 403)
     if request.path == '/api/portal/login' and request.method == 'POST':
         uid, remote_addr = _login_key()
         retry_after = limiter.retry_after(uid, remote_addr)
@@ -65,6 +71,28 @@ def v2_security_guard():
     return None
 
 
+def _password_policy(response):
+    if request.path == '/api/portal/login' and response.status_code == 200:
+        uid, _ = _login_key()
+        conn = base.get_db()
+        trainer = conn.execute('SELECT password_hash FROM trainers WHERE uid=?', (uid,)).fetchone()
+        conn.close()
+        needs_change = bool(trainer and not trainer['password_hash'])
+        session['v2_force_password_change'] = needs_change
+        payload = response.get_json() or {}
+        payload['needs_password_change'] = needs_change
+        response.set_data(json.dumps(payload, ensure_ascii=False))
+        response.content_length = len(response.get_data())
+    if request.path == '/api/portal/change-password' and response.status_code == 200:
+        session.pop('v2_force_password_change', None)
+    if request.path == '/api/portal/me' and response.status_code == 200:
+        payload = response.get_json() or {}
+        payload['needs_password_change'] = bool(session.get('v2_force_password_change'))
+        response.set_data(json.dumps(payload, ensure_ascii=False))
+        response.content_length = len(response.get_data())
+    return response
+
+
 @base.app.after_request
 def v2_response_security(response):
     if request.path == '/api/portal/login' and request.method == 'POST':
@@ -72,8 +100,11 @@ def v2_response_security(response):
         if response.status_code == 200:
             limiter.record_success(uid, remote_addr)
         elif response.status_code == 401:
-            limiter.record_failure(uid, remote_addr)
-    return security_headers(response)
+            locked = limiter.record_failure(uid, remote_addr)
+            if locked:
+                base.log_operation('system', uid, 'login_rate_limited', None, uid, None,
+                                   f'连续登录失败触发临时锁定（{limiter.lock_seconds}秒）')
+    return security_headers(_password_policy(response))
 
 
 @base.app.get('/portal-candidate')
@@ -187,6 +218,10 @@ def v2_rewards():
 
 
 app = base.app
+
+if os.environ.get('V2_BACKUP_ENABLED') == '1':
+    from backup import start_backup_thread
+    start_backup_thread()
 
 if __name__ == '__main__':
     host = os.environ.get('V2_HOST', '127.0.0.1')
