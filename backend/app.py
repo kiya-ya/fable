@@ -45,6 +45,17 @@ def _load_secret_key():
 app.secret_key = _load_secret_key()
 
 
+@app.errorhandler(Exception)
+def unhandled_api_error(error):
+    from werkzeug.exceptions import HTTPException
+    if isinstance(error, HTTPException):
+        return error
+    app.logger.exception('Unhandled application error')
+    if request.path.startswith('/api/'):
+        return jsonify({'ok': False, 'msg': '服务暂时不可用，请稍后重试'}), 500
+    return '服务暂时不可用，请稍后重试', 500
+
+
 def _load_admin_config():
     """管理员账号从 data/admin_config.json 读取（gitignore，不进入代码库）"""
     path = os.path.join(PROJECT_ROOT, 'data', 'admin_config.json')

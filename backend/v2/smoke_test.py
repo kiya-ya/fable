@@ -209,6 +209,32 @@ try:
         check('备份通过 SQLite 完整性检查', os.path.exists(second_backup) and integrity == 'ok')
         check('备份保留策略自动淘汰旧文件', not os.path.exists(first_backup)
               and len(os.listdir(tmp)) == 1)
+
+    from unittest.mock import patch
+    import db as db_module
+    class FakeConnection:
+        row_factory = None
+        def execute(self, sql):
+            return self
+        def close(self):
+            pass
+    with patch.object(db_module.sqlite3, 'connect',
+                      side_effect=[sqlite3.OperationalError('database is locked'), FakeConnection()]) as connect_mock:
+        with patch('time.sleep'):
+            recovered = db_module.get_db()
+    check('数据库短暂锁定后自动重试成功', isinstance(recovered, FakeConnection)
+          and connect_mock.call_count == 2, str(connect_mock.call_count))
+
+    @v2_app.app.get('/api/test-json-error')
+    def test_json_error():
+        raise RuntimeError('测试异常')
+    test_client = v2_app.app.test_client()
+    with test_client.session_transaction() as test_session:
+        test_session['admin'] = True
+    error_response = test_client.get('/api/test-json-error')
+    check('未处理异常统一返回 JSON 而非 HTML', error_response.status_code == 500
+          and error_response.is_json and error_response.get_json()['msg'] == '服务暂时不可用，请稍后重试',
+          error_response.get_data(as_text=True))
 finally:
     cleanup()
     print(f'\n结果: {passed} passed, {failed} failed')

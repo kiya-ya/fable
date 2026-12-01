@@ -768,7 +768,7 @@ r = requests.post(f'{B}/api/ecology/refresh', json={'uids': ['80001'], 'weeks': 
 check('生态分异步刷新返回任务', r.status_code == 202 and r.json()['job']['id'], r.text)
 job_id = r.json()['job']['id']
 job = {}
-for _ in range(45):
+for _ in range(90):
     job = requests.get(f'{B}/api/ecology/refresh/{job_id}').json()
     if not job.get('running', False):
         break

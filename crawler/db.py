@@ -12,12 +12,25 @@ SCHEMA_PATH = os.path.join(PROJECT_ROOT, 'data', 'schema.sql')
 
 
 def get_db():
-    """获取数据库连接（WAL 模式，减少多连接写冲突）"""
+    """获取数据库连接；短暂锁定或挂载抖动时有限重试，最终异常仍向上抛出"""
+    import time
     os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    conn = sqlite3.connect(DB_PATH)
-    conn.row_factory = sqlite3.Row
-    conn.execute('PRAGMA journal_mode=WAL')
-    return conn
+    conn = None
+    for attempt in range(3):
+        try:
+            conn = sqlite3.connect(DB_PATH, timeout=10)
+            conn.row_factory = sqlite3.Row
+            conn.execute('PRAGMA busy_timeout=10000')
+            conn.execute('PRAGMA journal_mode=WAL')
+            return conn
+        except sqlite3.OperationalError as exc:
+            if conn:
+                conn.close()
+                conn = None
+            if not any(term in str(exc) for term in ('database is locked', 'unable to open database file')) or attempt == 2:
+                raise
+            time.sleep(0.15 * (attempt + 1))
+    return None
 
 
 def init_db():
