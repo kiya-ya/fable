@@ -83,7 +83,7 @@ async function doLogin() {
   if (!uid) return toast('请输入 UID', true);
   if (!password) return toast('请输入密码', true);
   try {
-    await api('/api/portal/login', { method: 'POST', body: { uid, password } });
+    await api('/api/binding/login', { method: 'POST', body: { uid, password } });
     $('#portal-login').classList.add('hidden');
     document.body.classList.add('logged-in');
     $('#portal-main').classList.remove('hidden');

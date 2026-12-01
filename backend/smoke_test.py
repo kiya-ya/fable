@@ -76,9 +76,9 @@ def bind(uid_a, uid_b, **kw):
 
 
 # 预清理：上次异常退出可能残留的测试档案（按 UID 精确匹配；绑定记录直接删除）
-db_exec('''DELETE FROM bindings WHERE trainer_id IN (SELECT id FROM trainers WHERE uid IN ('90001','90002','90003','91001','91002'))
-           OR trainee_id IN (SELECT id FROM trainees WHERE uid IN ('80001','80002','80003','80004','80005'))''')
-for uid in ('90001', '90002', '90003', '91001', '91002'):
+db_exec('''DELETE FROM bindings WHERE trainer_id IN (SELECT id FROM trainers WHERE uid IN ('90001','90002','90003','90004','90005','90006','90007','91001','91002'))
+           OR trainee_id IN (SELECT id FROM trainees WHERE uid IN ('80001','80002','80003','80004','80005','80006'))''')
+for uid in ('90001', '90002', '90003', '90004', '90005', '90006', '90007', '91001', '91002'):
     for t in requests.get(f'{B}/api/trainers', params={'role': 'all', 'kw': uid}).json().get('items', []):
         if t['uid'] == uid:
             requests.delete(f"{B}/api/trainers/{t['id']}")

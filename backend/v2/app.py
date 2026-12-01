@@ -1,14 +1,16 @@
 #!/usr/bin/env python3
-import json
 import os
 import sys
 
 V2_DIR = os.path.dirname(os.path.abspath(__file__))
 BACKEND_DIR = os.path.dirname(V2_DIR)
+if V2_DIR not in sys.path:
+    sys.path.insert(0, V2_DIR)
 if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 
-os.environ['TRAINER_DISABLE_BACKGROUND'] = '1'
+if os.environ.get('V2_INTEGRATED') != '1':
+    os.environ['TRAINER_DISABLE_BACKGROUND'] = '1'
 
 import app as base
 from flask import jsonify, request, send_from_directory, session
@@ -24,7 +26,7 @@ limiter = SQLiteLoginRateLimiter(base.get_db,
 )
 
 base.app.config.update(
-    SESSION_COOKIE_NAME='trainer_v2_session',
+    SESSION_COOKIE_NAME='session',
     SESSION_COOKIE_HTTPONLY=True,
     SESSION_COOKIE_SAMESITE='Lax',
     SESSION_COOKIE_SECURE=os.environ.get('V2_SECURE_COOKIE', '1') == '1',
@@ -32,7 +34,7 @@ base.app.config.update(
 )
 base.app.wsgi_app = ProxyFix(base.app.wsgi_app, x_proto=1, x_host=1)
 base.PUBLIC_PATHS.update({
-    '/portal-candidate', '/login-candidate', '/api/v2/csrf', '/api/v2/health',
+    '/portal-candidate', '/login-candidate', '/api/v2/csrf', '/api/v2/health', '/api/v2/login',
     '/v2/style.css', '/v2/app.js', '/v2/live.js', '/v2/assets/logo.jpg',
     '/v2/assets/wutong.png', '/v2/assets/ludeng.png',
 })
@@ -48,20 +50,20 @@ def _login_key():
     return uid, request.remote_addr or 'unknown'
 
 
+def _is_login_request():
+    return request.path in {'/api/portal/login', '/api/v2/login'} and request.method == 'POST'
+
+
 @base.app.before_request
 def v2_security_guard():
-    if request.path.startswith('/api/v2/') and request.path not in {'/api/v2/csrf', '/api/v2/health'}:
+    if request.path.startswith('/api/v2/') and request.path not in {'/api/v2/csrf', '/api/v2/health', '/api/v2/login'}:
         if not session.get('portal_trainer_id'):
             return _json_error('未登录或登录已过期', 401)
     csrf_failure = validate_csrf()
     if csrf_failure:
         return csrf_failure
-    if session.get('v2_force_password_change') and request.path.startswith(('/api/portal/', '/api/v2/')):
-        allowed = {'/api/portal/me', '/api/portal/change-password', '/api/portal/logout',
-                   '/api/v2/csrf', '/api/v2/health'}
-        if request.path not in allowed:
-            return _json_error('首次登录需先修改初始密码', 403)
-    if request.path == '/api/portal/login' and request.method == 'POST':
+    session.pop('v2_force_password_change', None)
+    if _is_login_request():
         uid, remote_addr = _login_key()
         retry_after = limiter.retry_after(uid, remote_addr)
         if retry_after:
@@ -71,31 +73,9 @@ def v2_security_guard():
     return None
 
 
-def _password_policy(response):
-    if request.path == '/api/portal/login' and response.status_code == 200:
-        uid, _ = _login_key()
-        conn = base.get_db()
-        trainer = conn.execute('SELECT password_hash FROM trainers WHERE uid=?', (uid,)).fetchone()
-        conn.close()
-        needs_change = bool(trainer and not trainer['password_hash'])
-        session['v2_force_password_change'] = needs_change
-        payload = response.get_json() or {}
-        payload['needs_password_change'] = needs_change
-        response.set_data(json.dumps(payload, ensure_ascii=False))
-        response.content_length = len(response.get_data())
-    if request.path == '/api/portal/change-password' and response.status_code == 200:
-        session.pop('v2_force_password_change', None)
-    if request.path == '/api/portal/me' and response.status_code == 200:
-        payload = response.get_json() or {}
-        payload['needs_password_change'] = bool(session.get('v2_force_password_change'))
-        response.set_data(json.dumps(payload, ensure_ascii=False))
-        response.content_length = len(response.get_data())
-    return response
-
-
 @base.app.after_request
 def v2_response_security(response):
-    if request.path == '/api/portal/login' and request.method == 'POST':
+    if _is_login_request():
         uid, remote_addr = _login_key()
         if response.status_code == 200:
             limiter.record_success(uid, remote_addr)
@@ -104,12 +84,13 @@ def v2_response_security(response):
             if locked:
                 base.log_operation('system', uid, 'login_rate_limited', None, uid, None,
                                    f'连续登录失败触发临时锁定（{limiter.lock_seconds}秒）')
-    return security_headers(_password_policy(response))
+    return security_headers(response)
 
 
 @base.app.get('/portal-candidate')
 @base.app.get('/login-candidate')
 def v2_index():
+    session['v2_portal'] = True
     return send_from_directory(STATIC_DIR, 'index.html')
 
 
@@ -126,6 +107,13 @@ def v2_health():
 @base.app.get('/api/v2/csrf')
 def v2_csrf():
     return jsonify({'ok': True, 'token': csrf_token()})
+
+
+@base.app.post('/api/v2/login')
+def v2_login():
+    response = base.app.make_response(base.binding_login())
+    session['v2_portal'] = True
+    return response
 
 
 def _ecology_rows(uid):

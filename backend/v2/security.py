@@ -166,7 +166,9 @@ def csrf_error():
 def validate_csrf():
     if request.method not in {'POST', 'PUT', 'PATCH', 'DELETE'}:
         return None
-    if not request.path.startswith(('/api/portal/', '/api/v2/')):
+    is_v2_api = request.path.startswith('/api/v2/')
+    is_v2_portal_write = request.path.startswith('/api/portal/') and session.get('v2_portal')
+    if not (is_v2_api or is_v2_portal_write):
         return None
     expected = session.get('v2_csrf')
     supplied = request.headers.get('X-CSRF-Token', '')

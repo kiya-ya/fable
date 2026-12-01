@@ -80,7 +80,7 @@ def _load_luna_admin_key():
         return ''
 PORTAL_CODE_TTL = 300  # 用户端验证码有效期（秒）
 
-PUBLIC_PATHS = {'/login', '/portal', '/portal-v2', '/api/login', '/api/portal/login', '/api/portal/captcha',
+PUBLIC_PATHS = {'/login', '/portal', '/portal-v2', '/api/login', '/api/portal/login', '/api/binding/login', '/api/portal/captcha',
                 '/app.js', '/style.css', '/brand.css', '/portal.js', '/portal_v2.js', '/shares.js', '/favicon.ico', '/logo.jpg',
                 '/wutong.png', '/ludeng.png', '/api/client-config'}
 
@@ -469,6 +469,7 @@ def portal_login():
     session.pop('portal_uid', None)
     session.pop('portal_trainer_id', None)
     session.pop('portal_preview', None)
+    session.pop('v2_portal', None)
     uid = str(data.get('uid', '')).strip()
     password = str(data.get('password', ''))
     nickname = str(data.get('nickname', '') or '').strip()
@@ -514,6 +515,21 @@ def portal_login():
     session['portal_uid'] = uid
     session['portal_trainer_id'] = tr['id']
     return ok({'uid': uid, 'nickname': tr['nickname'], 'role': role, 'is_new_user': is_new_user})
+
+
+@app.post('/api/binding/login')
+def binding_login():
+    """绑定系统独立登录：仅培训师可进入，不影响考试系统新人登录"""
+    data = request.get_json(force=True, silent=True) or {}
+    uid = str(data.get('uid', '')).strip()
+    if not uid:
+        return err('UID 不能为空')
+    conn = get_db()
+    tr = conn.execute('SELECT role FROM trainers WHERE uid=?', (uid,)).fetchone()
+    conn.close()
+    if not tr or tr['role'] != 'trainer':
+        return err('账号无培训师权限', 403)
+    return portal_login()
 
 
 @app.post('/api/portal/logout')
@@ -3813,6 +3829,10 @@ def _keepalive_loop():
 # ────────────────────────────────────────────── 启动
 
 init_trainer_db()
+if os.environ.get('V2_ENABLE_CANDIDATE') == '1':
+    sys.modules.setdefault('app', sys.modules[__name__])
+    os.environ['V2_INTEGRATED'] = '1'
+    import v2.app  # noqa
 if os.environ.get('TRAINER_DISABLE_BACKGROUND') != '1':
     threading.Thread(target=_keepalive_loop, daemon=True).start()
     threading.Thread(target=_weekly_refresh_loop, daemon=True).start()

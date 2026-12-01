@@ -339,7 +339,7 @@ $('#login-form').addEventListener('submit', async (event) => {
   submit.disabled = true;
   startPageProgress();
   try {
-    const loginResult = await liveApi('/api/portal/login', { method: 'POST', body: { uid, password, nickname } });
+    const loginResult = await liveApi('/api/v2/login', { method: 'POST', body: { uid, password, nickname } });
     submit.classList.add('is-success');
     $('#login-submit-label').textContent = '验证成功，正在进入';
     loginScreen.classList.add('is-entering');

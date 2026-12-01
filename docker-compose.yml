@@ -9,4 +9,10 @@ services:
     volumes:
       # 数据库、Cookie、凭据持久化（cookie/credentials 需先按 README 准备好）
       - ./data:/app/data
+    environment:
+      V2_ENABLE_CANDIDATE: 1
+      V2_INTEGRATED: 1
+      PORTAL_PREVIEW_URL: /portal-candidate
+      V2_SECURE_COOKIE: 0
+      V2_BACKUP_ENABLED: 1
     restart: unless-stopped
