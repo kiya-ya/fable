@@ -17,4 +17,5 @@ services:
       TRAINER_DISABLE_BACKGROUND: 1
       V2_USE_WAITRESS: 1
       V2_BACKUP_ENABLED: 1
+      PORTAL_PREVIEW_URL: /portal-candidate
     restart: unless-stopped

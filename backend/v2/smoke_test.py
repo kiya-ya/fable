@@ -9,7 +9,7 @@ from werkzeug.security import generate_password_hash
 
 BASE = os.environ.get('V2_TEST_URL', 'http://127.0.0.1:5002')
 DB = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', 'data', 'stats.db'))
-UIDS = ('990001', '990002', '990003')
+UIDS = ('990001', '990002', '990003', '990005', '990006')
 passed = failed = 0
 
 
@@ -42,6 +42,10 @@ def create_users():
                      (uid, f'安全测试{uid}', generate_password_hash('test-v2')))
     conn.execute('''INSERT INTO trainers (uid,nickname,hall_name,role,base_slots,note,password_hash)
                     VALUES ('990003','首次改密测试','测试大厅','trainer',2,'2.0安全测试',NULL)''')
+    for uid, role, nickname in [('990005', 'new', '老板新人账号'), ('990006', 'sister', '姐妹团测试账号')]:
+        conn.execute('''INSERT INTO trainers (uid,nickname,hall_name,role,base_slots,note,password_hash)
+                        VALUES (?,?,'测试大厅',?,0,'2.0角色测试',?)''',
+                     (uid, nickname, role, generate_password_hash('test-v2')))
     conn.commit()
     conn.close()
 
@@ -122,6 +126,20 @@ try:
           and response.json().get('needs_password_change') is False, response.text)
     response = post(initial, '/api/portal/bind', initial_token, json={'trainee_uid': ''})
     check('改密后业务接口恢复服务端校验', response.status_code == 400, response.text)
+
+    print('== 新人和姐妹团无培训师权限 ==')
+    for uid, role in [('990005', 'new'), ('990006', 'sister')]:
+        role_session = requests.Session()
+        role_token = csrf(role_session)
+        response = post(role_session, '/api/portal/login', role_token,
+                        json={'uid': uid, 'password': 'test-v2'})
+        check(f'{role} 角色登录成功', response.ok, response.text)
+        response = role_session.get(f'{BASE}/api/portal/me', timeout=10)
+        check(f'{role} 返回真实身份且无名额面板', response.ok
+              and response.json()['role'] == role and response.json().get('slots') is None
+              and response.json()['trainer']['uid'] == uid, response.text)
+        response = role_session.get(f'{BASE}/api/v2/rewards', timeout=10)
+        check(f'{role} 无培训师奖励权限', response.status_code == 401, response.status_code)
 
     print('== 登录限流 ==')
     rate_uid = str(int(time.time() * 1000))

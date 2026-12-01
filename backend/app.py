@@ -100,7 +100,8 @@ def _no_cache(resp):
 
 def _client_config():
     """读取前端公共配置（data/client_config.json 可覆盖默认值）"""
-    conf = {'exam_url': 'http://192.168.100.117:5001'}
+    conf = {'exam_url': 'http://192.168.100.117:5001',
+            'portal_preview_url': os.environ.get('PORTAL_PREVIEW_URL', '/portal')}
     try:
         with open('data/client_config.json', encoding='utf-8') as f:
             conf.update(json.load(f))

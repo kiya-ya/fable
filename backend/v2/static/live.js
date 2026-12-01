@@ -76,28 +76,29 @@ function livePasswordPolicy(required) {
 async function liveLoadSession() {
   try {
     const r = await liveApi('/api/portal/me', { noAuthRedirect: true });
-    if (r.role !== 'trainer' || !r.slots) {
-      state.trainees = [];
-      state.totalSlots = 0;
-      toast('当前账号暂无培训师资质，请完成资质审核后使用');
-      return true;
-    }
     state.currentUser = r.trainer;
-    state.baseSlots = r.slots.base_slots;
-    state.totalSlots = r.slots.total_slots;
-    state.trainees = r.slots.trainees.map(liveMapTrainee);
-    $$('.side-user strong').forEach((el) => { el.textContent = r.trainer.nickname; });
+    $$('.side-user strong, .account-profile strong').forEach((el) => { el.textContent = r.trainer.nickname; });
     $$('.side-user span').forEach((el) => { el.textContent = `UID ${r.trainer.uid}`; });
     $$('.side-user .avatar, .account-profile .avatar').forEach((el) => { el.textContent = r.trainer.nickname.slice(0, 1); });
-    $('.account-profile strong').textContent = r.trainer.nickname;
-    $('.account-profile p').textContent = `UID ${r.trainer.uid} · 培训师`;
+    $('.account-profile p').textContent = `UID ${r.trainer.uid} · ${r.role === 'trainer' ? '培训师' : r.role === 'sister' ? '姐妹团姐姐' : '新人'}`;
     $('.mobile-header .brand span').textContent = `${r.trainer.nickname} · ${r.trainer.uid}`;
     $('#home-title').textContent = `下午好，${r.trainer.nickname}`;
     $('#uid-help').textContent = `培训师固定为当前登录的「${r.trainer.nickname}」，请输入需要查询或绑定的妹妹 UID。`;
-    renderAll();
+    const qualified = r.role === 'trainer' && Boolean(r.slots);
+    state.trainees = qualified ? r.slots.trainees.map(liveMapTrainee) : [];
+    state.totalSlots = qualified ? r.slots.total_slots : 0;
+    state.baseSlots = qualified ? r.slots.base_slots : 0;
     livePasswordPolicy(Boolean(r.needs_password_change));
-    if (r.needs_password_change) return true;
-    await liveLoadRewards();
+    renderAll();
+    if (!qualified) {
+      state.rewards = [];
+      state.history = [];
+      renderRewards();
+      renderHistory();
+      toast('账号无培训师权限');
+      return true;
+    }
+    if (!r.needs_password_change) await liveLoadRewards();
     return true;
   } catch (error) {
     if (error.status !== 401) toast(error.message);
@@ -351,7 +352,7 @@ $('#login-form').addEventListener('submit', async (event) => {
       submit.classList.remove('is-success');
       $('#login-submit-label').textContent = '进入培训师工作台';
       finishPageProgress();
-      toast('登录成功');
+      toast(state.currentUser?.role === 'trainer' ? '登录成功' : '账号无培训师权限');
     }, reducedMotion.matches ? 80 : 750);
   } catch (error) {
     if (error.data?.need_nickname) {

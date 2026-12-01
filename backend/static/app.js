@@ -1044,7 +1044,8 @@ async function loadTrainers(page) {
 async function previewPortal(trainerId, nickname) {
   try {
     await api('/api/admin/preview-portal', { method: 'POST', body: { trainer_id: trainerId } });
-    window.open('/portal', '_blank');
+    const config = await api('/api/client-config');
+    window.open(config.portal_preview_url || '/portal', '_blank');
     toast(`正以「${nickname}」的身份预览用户端`);
   } catch (e) {
     toast(e.message, true);
