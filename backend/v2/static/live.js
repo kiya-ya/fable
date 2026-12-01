@@ -65,8 +65,12 @@ async function liveLoadSession() {
     state.trainees = r.slots.trainees.map(liveMapTrainee);
     $$('.side-user strong').forEach((el) => { el.textContent = r.trainer.nickname; });
     $$('.side-user span').forEach((el) => { el.textContent = `UID ${r.trainer.uid}`; });
+    $$('.side-user .avatar, .account-profile .avatar').forEach((el) => { el.textContent = r.trainer.nickname.slice(0, 1); });
+    $('.account-profile strong').textContent = r.trainer.nickname;
+    $('.account-profile p').textContent = `UID ${r.trainer.uid} · 培训师`;
     $('.mobile-header .brand span').textContent = `${r.trainer.nickname} · ${r.trainer.uid}`;
     $('#home-title').textContent = `下午好，${r.trainer.nickname}`;
+    $('#uid-help').textContent = `培训师固定为当前登录的「${r.trainer.nickname}」，请输入需要查询或绑定的妹妹 UID。`;
     renderAll();
     await liveLoadRewards();
     return true;

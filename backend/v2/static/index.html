@@ -51,13 +51,13 @@
       </div>
       <div class="side-user">
         <div class="avatar">思</div>
-        <div><strong>思思仙女</strong><span>UID 91001</span></div>
+        <div><strong>当前用户</strong><span>UID --</span></div>
         <button class="icon-btn" id="side-menu" aria-label="账户菜单"><svg><use href="#i-menu"/></svg></button>
       </div>
     </aside>
 
     <header class="mobile-header">
-      <div class="brand"><img src="/v2/assets/logo.jpg" alt="点点开黑"><div><strong>培训师工作台</strong><span>思思仙女 · 91001</span></div></div>
+      <div class="brand"><img src="/v2/assets/logo.jpg" alt="点点开黑"><div><strong>培训师工作台</strong><span>当前用户 · --</span></div></div>
       <button class="icon-btn" id="mobile-menu" aria-label="账户菜单"><svg><use href="#i-menu"/></svg></button>
     </header>
 
@@ -66,7 +66,7 @@
 
       <section class="view active" id="view-home" aria-labelledby="home-title">
         <div class="page-heading">
-          <div><p class="eyebrow">MY MENTORSHIP</p><h1 id="home-title">下午好，思思仙女</h1><p>把每一次陪伴，都变成新人看得见的成长。</p></div>
+          <div><p class="eyebrow">MY MENTORSHIP</p><h1 id="home-title">下午好，当前用户</h1><p>把每一次陪伴，都变成新人看得见的成长。</p></div>
           <button class="btn secondary desktop-only" id="refresh-data"><svg><use href="#i-refresh"/></svg>刷新数据</button>
         </div>
 
@@ -110,7 +110,7 @@
             <form id="lookup-form">
               <label class="field-label" for="bind-uid">妹妹 UID</label>
               <div class="uid-input-row"><input id="bind-uid" inputmode="numeric" autocomplete="off" placeholder="请输入妹妹 UID" aria-describedby="uid-help"><button class="btn primary" type="submit"><svg><use href="#i-search"/></svg>查询</button></div>
-              <p class="field-help" id="uid-help">培训师固定为当前登录的「思思仙女」。演示可输入 80004、80005、80006 或 80007。</p>
+              <p class="field-help" id="uid-help">培训师固定为当前登录账号，请输入需要查询或绑定的妹妹 UID。</p>
             </form>
             <div id="lookup-result" class="lookup-result" aria-live="polite"></div>
           </section>
@@ -185,10 +185,10 @@
     <div class="modal-card modal-small"><span class="warning-icon"><svg><use href="#i-info"/></svg></span><h2 id="confirm-title">确认解散绑定？</h2><p id="confirm-copy"></p><div class="modal-actions"><button class="btn secondary" data-close="confirm-modal">再想想</button><button class="btn danger" id="confirm-unbind">确认解散</button></div></div>
   </div>
   <div class="modal-mask hidden" id="account-modal" role="dialog" aria-modal="true" aria-labelledby="account-title">
-    <div class="modal-card modal-small"><button class="modal-close icon-btn" data-close="account-modal" aria-label="关闭"><svg><use href="#i-x"/></svg></button><h2 id="account-title">账户设置</h2><div class="account-profile"><div class="avatar">思</div><div><strong>思思仙女</strong><p>UID 91001 · 培训师</p></div></div><button class="menu-action" id="change-password"><svg><use href="#i-lock"/></svg><span>修改密码<small>演示交互，不会修改真实密码</small></span><svg><use href="#i-arrow"/></svg></button><button class="menu-action" id="account-refresh"><svg><use href="#i-refresh"/></svg><span>刷新全部数据<small>模拟同步昵称、大厅和周数据</small></span><svg><use href="#i-arrow"/></svg></button><button class="menu-action danger-text" id="account-login"><svg><use href="#i-logout"/></svg><span>查看登录页</span><svg><use href="#i-arrow"/></svg></button></div>
+    <div class="modal-card modal-small"><button class="modal-close icon-btn" data-close="account-modal" aria-label="关闭"><svg><use href="#i-x"/></svg></button><h2 id="account-title">账户设置</h2><div class="account-profile"><div class="avatar">账</div><div><strong>当前用户</strong><p>UID -- · 培训师</p></div></div><button class="menu-action" id="change-password"><svg><use href="#i-lock"/></svg><span>修改密码<small>验证原密码后设置新密码</small></span><svg><use href="#i-arrow"/></svg></button><button class="menu-action" id="account-refresh"><svg><use href="#i-refresh"/></svg><span>刷新全部数据<small>同步昵称、大厅和周数据</small></span><svg><use href="#i-arrow"/></svg></button><button class="menu-action danger-text" id="account-login"><svg><use href="#i-logout"/></svg><span>查看登录页</span><svg><use href="#i-arrow"/></svg></button></div>
   </div>
   <div class="modal-mask hidden" id="password-modal" role="dialog" aria-modal="true" aria-labelledby="password-title">
-    <form class="modal-card modal-small" id="password-form"><button class="modal-close icon-btn" type="button" data-close="password-modal" aria-label="关闭"><svg><use href="#i-x"/></svg></button><h2 id="password-title">修改密码</h2><label class="field-label">原密码<input type="password" required autocomplete="current-password" placeholder="输入原密码"></label><label class="field-label">新密码<input id="new-password" type="password" required minlength="6" autocomplete="new-password" placeholder="至少 6 位"></label><p class="field-help">这是预览表单，提交仅展示成功反馈。</p><div class="modal-actions"><button class="btn secondary" type="button" data-close="password-modal">取消</button><button class="btn primary" type="submit">确认修改</button></div></form>
+    <form class="modal-card modal-small" id="password-form"><button class="modal-close icon-btn" type="button" data-close="password-modal" aria-label="关闭"><svg><use href="#i-x"/></svg></button><h2 id="password-title">修改密码</h2><label class="field-label">原密码<input type="password" required autocomplete="current-password" placeholder="输入原密码"></label><label class="field-label">新密码<input id="new-password" type="password" required minlength="6" autocomplete="new-password" placeholder="至少 6 位"></label><p class="field-help">修改成功后，请使用新密码重新登录。</p><div class="modal-actions"><button class="btn secondary" type="button" data-close="password-modal">取消</button><button class="btn primary" type="submit">确认修改</button></div></form>
   </div>
 
   <div class="login-screen hidden" id="login-screen">
@@ -200,7 +200,6 @@
       <section class="login-story"><span class="hero-kicker"><svg><use href="#i-spark"/></svg>培训师工作台 · 全新预览</span><h1><span>把每一位新人，</span><span>带成能独当一面的王牌。</span></h1><p>名额、绑定、奖励与成长记录，在一个清晰的工作台里完成。</p><div class="story-points"><span><svg><use href="#i-check"/></svg>4 周周期一目了然</span><span><svg><use href="#i-check"/></svg>绑定资格提前核验</span><span><svg><use href="#i-check"/></svg>历史奖励清楚可追溯</span></div></section>
       <form class="login-card" id="login-form" novalidate><p class="eyebrow">WELCOME BACK</p><h2>欢迎回来</h2><p>使用 UID 和密码进入培训师工作台</p><label class="field-label">UID<input id="login-uid" inputmode="numeric" autocomplete="username" required></label><label class="field-label">密码<input id="login-password" type="password" autocomplete="current-password" aria-describedby="login-error" required></label><label class="field-label hidden" id="login-nickname-row">昵称（首次登录）<input id="login-nickname" autocomplete="nickname" placeholder="无法自动获取昵称时请填写"></label><p class="login-error hidden" id="login-error" role="alert"></p><button class="btn primary login-submit" type="submit"><span id="login-submit-label">进入培训师工作台</span><svg><use href="#i-arrow"/></svg></button><span class="login-tip">请输入真实 UID 和密码；登录限流与安全令牌已启用</span></form>
     </div>
-    <button class="login-back" id="login-back">不登录，直接返回预览 →</button>
     <div class="login-transition" aria-hidden="true"><div><img src="/v2/assets/logo.jpg" alt=""><strong>正在进入培训师工作台</strong><span class="transition-track"><i></i></span><svg><use href="#i-arrow"/></svg></div></div>
   </div>
   <div class="toast hidden" id="toast" role="status" aria-live="polite"><svg><use href="#i-check"/></svg><span></span></div>

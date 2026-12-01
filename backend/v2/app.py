@@ -120,7 +120,7 @@ def v2_ecology(uid):
 
 @base.app.get('/api/v2/trainee/<uid>/detail')
 def v2_trainee_detail(uid):
-    response = base.app.make_response(base.portal_trainee_data())
+    response = base.app.make_response(base.portal_trainee_data(uid=uid))
     if response.status_code != 200:
         return response
     history, ecology_error = _ecology_rows(uid)

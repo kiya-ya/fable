@@ -687,12 +687,12 @@ def portal_refresh():
 
 @app.get('/api/portal/trainee-data')
 @serialized_query
-def portal_trainee_data():
-    """查看自己某个妹妹的本周/上周数据（等级/流水/任务/排档）"""
+def portal_trainee_data(uid=None):
+    """查看自己某个妹妹的本周/上周数据；支持查询参数或2.0路径传 UID"""
     tr, _msg = _portal_trainer()
     if not tr:
         return err(_msg, 401)
-    uid = request.args.get('uid', '').strip()
+    uid = request.args.get('uid', '').strip() if uid is None else str(uid).strip()
     if not uid:
         return err('uid 不能为空')
     conn = get_db()

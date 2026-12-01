@@ -2,6 +2,7 @@
 import os
 import sqlite3
 import sys
+import time
 
 import requests
 from werkzeug.security import generate_password_hash
@@ -99,17 +100,18 @@ try:
     check('退出登录', response.ok, response.text)
 
     print('== 登录限流 ==')
+    rate_uid = str(int(time.time() * 1000))
     limited = requests.Session()
     limited_token = csrf(limited)
     for attempt in range(5):
         response = post(limited, '/api/portal/login', limited_token,
-                        json={'uid': '990002', 'password': 'bad'})
+                        json={'uid': rate_uid, 'password': 'bad'})
     check('连续5次失败仍返回401', response.status_code == 401, response.status_code)
     response = post(limited, '/api/portal/login', limited_token,
-                    json={'uid': '990002', 'password': 'bad'})
+                    json={'uid': rate_uid, 'password': 'bad'})
     check('第6次触发429和Retry-After', response.status_code == 429 and 'Retry-After' in response.headers, response.text)
     response = post(limited, '/api/portal/login', limited_token,
-                    json={'uid': '990002', 'password': 'test-v2'})
+                    json={'uid': rate_uid, 'password': 'test-v2'})
     check('锁定期内正确密码也不放行', response.status_code == 429, response.status_code)
 
     print('== 限流单元边界 ==')
@@ -127,6 +129,26 @@ try:
     limiter.record_failure('u1', 'ip1')
     limiter.record_success('u1', 'ip1')
     check('成功后清除失败记录', limiter.retry_after('u1', 'ip1') == 0)
+
+    print('== 学员详情 UID 路径回归 ==')
+    from flask import jsonify, session as flask_session
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('trainer_v2_candidate_test',
+            os.path.join(os.path.dirname(__file__), 'app.py'))
+    v2_app = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(v2_app)
+    captured = []
+    def fake_detail(uid=None):
+        captured.append(uid)
+        return jsonify({'ok': True, 'result': {'compare': {}}, 'uid': uid})
+    v2_app.base.portal_trainee_data = fake_detail
+    v2_app._ecology_rows = lambda uid: ([], '')
+    with v2_app.app.test_request_context('/api/v2/trainee/999001/detail'):
+        flask_session['portal_trainer_id'] = 999001
+        detail_response = v2_app.v2_trainee_detail('999001')
+    check('路径 UID 原样传递给业务查询', captured == ['999001'], str(captured))
+    check('学员详情返回成功而非 uid 为空', detail_response.status_code == 200
+          and 'ecology' in detail_response.get_json(), detail_response.get_data(as_text=True))
 finally:
     cleanup()
     print(f'\n结果: {passed} passed, {failed} failed')

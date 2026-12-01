@@ -393,7 +393,6 @@ function showLoginError(message) {
 }
 $('#show-login').addEventListener('click', showLogin);
 $('#account-login').addEventListener('click', showLogin);
-$('#login-back').addEventListener('click', hideLogin);
 $('#login-password').addEventListener('input', clearLoginError);
 $('#login-uid').addEventListener('input', clearLoginError);
 $('#login-form').addEventListener('submit', (event) => {
