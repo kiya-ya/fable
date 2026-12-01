@@ -112,17 +112,39 @@ function closeModal(id) {
   if (origin && origin.isConnected && origin.offsetParent !== null) origin.focus();
 }
 
+const viewOrder = ['home', 'bind', 'rewards', 'rules'];
+function updateNavSlider() {
+  const nav = $('.bottom-nav');
+  const active = $('.nav-item.active', nav);
+  const slider = $('.nav-slider', nav);
+  if (!active || !slider) return;
+  slider.style.width = `${active.offsetWidth}px`;
+  slider.style.transform = `translateX(${active.offsetLeft}px)`;
+}
+window.addEventListener('resize', updateNavSlider);
+
 function switchView(viewName) {
+  const current = $('.view.active');
+  const next = $(`#view-${viewName}`);
+  if (!next || current === next) return;
+  const direction = viewOrder.indexOf(viewName) >= viewOrder.indexOf(current.id.replace('view-', '')) ? 1 : -1;
   startPageProgress();
-  $$('.view').forEach((view) => view.classList.toggle('active', view.id === `view-${viewName}`));
+  $$('.view').forEach((view) => view.classList.toggle('active', view === next));
   $$('.nav-item[data-view]').forEach((item) => {
     const active = item.dataset.view === viewName;
     item.classList.toggle('active', active);
     if (active) item.setAttribute('aria-current', 'page');
     else item.removeAttribute('aria-current');
   });
-  window.scrollTo({ top: 0, behavior: 'smooth' });
-  progressTimers.push(setTimeout(finishPageProgress, 240));
+  requestAnimationFrame(updateNavSlider);
+  if (!reducedMotion.matches && next.animate) {
+    next.animate([
+      { opacity: 0, transform: `translateX(${direction * 32}px)` },
+      { opacity: 1, transform: 'translateX(0)' },
+    ], { duration: 300, easing: 'cubic-bezier(.2,.75,.2,1)' });
+  }
+  window.scrollTo({ top: 0, behavior: 'auto' });
+  progressTimers.push(setTimeout(finishPageProgress, 320));
 }
 
 function levelClass(level) {
@@ -391,7 +413,6 @@ function showLoginError(message) {
   $('#login-error').classList.remove('hidden');
   $('#login-password').focus();
 }
-$('#show-login').addEventListener('click', showLogin);
 $('#account-login').addEventListener('click', showLogin);
 $('#login-password').addEventListener('input', clearLoginError);
 $('#login-uid').addEventListener('input', clearLoginError);
@@ -496,6 +517,7 @@ $('#rule-deck').addEventListener('keydown', (event) => {
 renderRuleDeck();
 
 renderAll();
+requestAnimationFrame(updateNavSlider);
 startPageProgress();
 if (document.readyState === 'complete') finishPageProgress();
 else window.addEventListener('load', finishPageProgress, { once: true });

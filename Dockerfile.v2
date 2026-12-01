@@ -7,13 +7,13 @@ RUN sed -i 's|deb.debian.org|mirrors.tuna.tsinghua.edu.cn|g' /etc/apt/sources.li
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
-COPY requirements.txt .
+COPY requirements.txt requirements-v2.txt ./
 COPY .wheelhouse /wheelhouse
 RUN --mount=type=cache,target=/root/.cache/pip sh -c '\
     if [ -f /wheelhouse/ddddocr-1.6.1-py3-none-any.whl ]; then \
         pip install --no-index --no-deps --find-links=/wheelhouse ddddocr==1.6.1 numpy==2.4.6 onnxruntime==1.32.0 opencv-python-headless==5.1.0.95; \
     fi; \
-    pip install -r requirements.txt -i https://mirrors.aliyun.com/pypi/simple/'
+    pip install -r requirements-v2.txt -i https://mirrors.aliyun.com/pypi/simple/'
 
 COPY crawler/ crawler/
 COPY backend/ backend/
@@ -23,6 +23,7 @@ EXPOSE 5002
 ENV V2_HOST=0.0.0.0 \
     V2_PORT=5002 \
     V2_SECURE_COOKIE=1 \
-    TRAINER_DISABLE_BACKGROUND=1
+    TRAINER_DISABLE_BACKGROUND=1 \
+    V2_USE_WAITRESS=1
 
 CMD ["python", "-X", "utf8", "backend/v2/app.py"]

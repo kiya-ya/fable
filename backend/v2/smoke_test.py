@@ -129,6 +129,10 @@ try:
     limiter.record_failure('u1', 'ip1')
     limiter.record_success('u1', 'ip1')
     check('成功后清除失败记录', limiter.retry_after('u1', 'ip1') == 0)
+    bounded = LoginRateLimiter(max_records=2, clock=lambda: clock[0])
+    for index in range(3):
+        bounded.record_failure(f'user-{index}', 'ip')
+    check('限流记录数量受控，防止内存无限增长', len(bounded._records) <= 2, str(len(bounded._records)))
 
     print('== 学员详情 UID 路径回归 ==')
     from flask import jsonify, session as flask_session
@@ -149,6 +153,11 @@ try:
     check('路径 UID 原样传递给业务查询', captured == ['999001'], str(captured))
     check('学员详情返回成功而非 uid 为空', detail_response.status_code == 200
           and 'ecology' in detail_response.get_json(), detail_response.get_data(as_text=True))
+    from flask import Response
+    with v2_app.app.test_request_context('/portal-candidate', base_url='https://candidate.example'):
+        secured = v2_app.security_headers(Response('ok'))
+    check('HTTPS 请求自动加入 HSTS', secured.headers.get('Strict-Transport-Security') == 'max-age=86400', str(secured.headers))
+    check('生产默认启用 Secure Cookie', v2_app.app.config['SESSION_COOKIE_SECURE'] is True)
 finally:
     cleanup()
     print(f'\n结果: {passed} passed, {failed} failed')

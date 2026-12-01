@@ -102,7 +102,8 @@ def _ecology_rows(uid):
     try:
         base.sync_uid(uid, weeks=4)
     except Exception as exc:
-        error = str(exc)
+        print(f'[V2-Ecology] 同步失败: {type(exc).__name__}', flush=True)
+        error = '生态分同步失败，当前展示最近归档数据'
     conn = base.get_db()
     rows = conn.execute(
         'SELECT * FROM ecology_weekly WHERE uid=? ORDER BY week_start DESC LIMIT 4', (uid,)).fetchall()
@@ -188,8 +189,10 @@ def v2_rewards():
 app = base.app
 
 if __name__ == '__main__':
-    app.run(
-        host=os.environ.get('V2_HOST', '127.0.0.1'),
-        port=int(os.environ.get('V2_PORT', '5002')),
-        debug=False,
-    )
+    host = os.environ.get('V2_HOST', '127.0.0.1')
+    port = int(os.environ.get('V2_PORT', '5002'))
+    if os.environ.get('V2_USE_WAITRESS') == '1':
+        from waitress import serve
+        serve(app, host=host, port=port, threads=int(os.environ.get('V2_THREADS', '8')))
+    else:
+        app.run(host=host, port=port, debug=False)

@@ -7,13 +7,25 @@ from flask import jsonify, request, session
 
 
 class LoginRateLimiter:
-    def __init__(self, max_attempts=5, window_seconds=300, lock_seconds=600, clock=time.monotonic):
+    def __init__(self, max_attempts=5, window_seconds=300, lock_seconds=600, clock=time.monotonic, max_records=10000):
         self.max_attempts = max_attempts
         self.window_seconds = window_seconds
         self.lock_seconds = lock_seconds
         self.clock = clock
+        self.max_records = max_records
         self._records = {}
         self._lock = threading.Lock()
+
+    def _prune(self, now):
+        expired = [key for key, record in self._records.items()
+                   if record['locked_until'] <= now and now - record['first_failed_at'] >= self.window_seconds]
+        for key in expired:
+            self._records.pop(key, None)
+        excess = len(self._records) - self.max_records
+        if excess > 0:
+            oldest = sorted(self._records, key=lambda key: self._records[key]['first_failed_at'])
+            for key in oldest[:excess]:
+                self._records.pop(key, None)
 
     def _retry_after(self, key):
         now = self.clock()
@@ -41,6 +53,7 @@ class LoginRateLimiter:
             if record['count'] >= self.max_attempts:
                 record['locked_until'] = now + self.lock_seconds
             self._records[key] = record
+            self._prune(now)
 
     def record_success(self, uid, remote_addr):
         with self._lock:
@@ -80,6 +93,8 @@ def security_headers(response):
     response.headers['X-Frame-Options'] = 'DENY'
     response.headers['Referrer-Policy'] = 'same-origin'
     response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
+    if request.is_secure:
+        response.headers['Strict-Transport-Security'] = 'max-age=86400'
     if request.path in {'/portal-candidate', '/login-candidate'} or request.path.startswith('/v2/'):
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "

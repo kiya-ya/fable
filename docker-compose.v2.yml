@@ -15,4 +15,5 @@ services:
       V2_PORT: 5002
       V2_SECURE_COOKIE: 1
       TRAINER_DISABLE_BACKGROUND: 1
+      V2_USE_WAITRESS: 1
     restart: unless-stopped
