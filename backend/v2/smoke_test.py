@@ -70,7 +70,7 @@ try:
     response = requests.get(f'{BASE}/api/v2/health', timeout=10)
     check('健康检查', response.ok and response.json()['version'] == '2.0-candidate', response.text)
     response = requests.get(f'{BASE}/portal-candidate', timeout=10)
-    check('真实联调页面', response.ok and '真实 API 联调' in response.text, response.status_code)
+    check('2.0 正式页面', response.ok and '培训师工作台 2.0' in response.text, response.status_code)
     check('安全响应头', response.headers.get('X-Frame-Options') == 'DENY'
           and "frame-ancestors 'none'" in response.headers.get('Content-Security-Policy', ''), str(response.headers))
     response = requests.get(f'{BASE}/v2/live.js', timeout=10)

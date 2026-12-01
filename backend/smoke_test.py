@@ -21,6 +21,7 @@ requests = S
 anon = __import__('requests').Session()
 r = anon.get(f'{B}/api/trainers')
 print('未登录管理 API 拦截 401:', 'PASS' if r.status_code == 401 else 'FAIL')
+portal_response = requests.get(f'{B}/portal', timeout=10)
 
 def check(name, cond, extra=''):
     global passed, failed
@@ -31,6 +32,8 @@ def check(name, cond, extra=''):
         failed += 1
         print(f'  [FAIL] {name} {extra}')
 
+check('正式 portal 已切换至2.0页面', portal_response.ok
+      and '培训师工作台 2.0' in portal_response.text and '/v2/live.js' in portal_response.text)
 
 MONTH = datetime.now().strftime('%Y-%m')
 DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'stats.db')

@@ -406,6 +406,9 @@ def admin_logout():
 
 @app.get('/portal')
 def portal_page():
+    if os.environ.get('V2_ENABLE_CANDIDATE') == '1':
+        session['v2_portal'] = True
+        return send_from_directory(os.path.join(BACKEND_DIR, 'v2', 'static'), 'index.html')
     return app.send_static_file('portal.html')
 
 

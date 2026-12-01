@@ -12,7 +12,7 @@ services:
     environment:
       V2_ENABLE_CANDIDATE: 1
       V2_INTEGRATED: 1
-      PORTAL_PREVIEW_URL: /portal-candidate
+      PORTAL_PREVIEW_URL: /portal
       V2_SECURE_COOKIE: 0
       V2_BACKUP_ENABLED: 1
     restart: unless-stopped

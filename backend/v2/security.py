@@ -167,7 +167,11 @@ def validate_csrf():
     if request.method not in {'POST', 'PUT', 'PATCH', 'DELETE'}:
         return None
     is_v2_api = request.path.startswith('/api/v2/')
-    is_v2_portal_write = request.path.startswith('/api/portal/') and session.get('v2_portal')
+    is_v2_portal_write = (
+        request.path.startswith('/api/portal/')
+        and session.get('v2_portal')
+        and request.path not in {'/api/portal/login', '/api/portal/captcha'}
+    )
     if not (is_v2_api or is_v2_portal_write):
         return None
     expected = session.get('v2_csrf')
@@ -184,7 +188,9 @@ def security_headers(response):
     response.headers['Permissions-Policy'] = 'camera=(), microphone=(), geolocation=()'
     if request.is_secure:
         response.headers['Strict-Transport-Security'] = 'max-age=86400'
-    if request.path in {'/portal-candidate', '/login-candidate'} or request.path.startswith('/v2/'):
+    if (request.path in {'/portal-candidate', '/login-candidate'}
+            or (request.path == '/portal' and session.get('v2_portal'))
+            or request.path.startswith('/v2/')):
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
