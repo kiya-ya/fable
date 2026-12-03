@@ -68,6 +68,8 @@ h2 { letter-spacing: -.35px; }
 .side-user .icon-btn { margin-left: auto; }
 .icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; transition: background .2s; }
 .icon-btn:hover { background: var(--surface-soft); }
+.return-link { color: var(--brand); text-decoration: none; }
+.mobile-actions { display: flex; align-items: center; gap: 2px; }
 .mobile-header, .bottom-nav { display: none; }
 
 .main-content { max-width: 1400px; min-height: 100vh; margin-left: var(--sidebar); padding: 24px clamp(24px, 4vw, 58px) 32px; }
@@ -160,6 +162,17 @@ h2 { letter-spacing: -.35px; }
 .step-indicator i { flex: 1; height: 1px; margin: 0 12px; background: var(--line); }
 .field-label { display: grid; gap: 7px; margin: 14px 0 8px; color: var(--ink); font-size: 13px; font-weight: 600; }
 .field-label input, .uid-input-row input { width: 100%; min-height: 48px; padding: 11px 14px; border: 1px solid var(--line); border-radius: 12px; background: #fff; color: var(--ink); }
+.float-field { position: relative; display: block; gap: 0; }
+.float-field label { position: absolute; top: 50%; left: 12px; padding: 0 4px; background: #fff; color: var(--muted); pointer-events: none; transform: translateY(-50%); transition: top .18s, font-size .18s, color .18s; }
+.float-field:focus-within label,
+.float-field.is-filled label { top: 0; color: var(--brand); font-size: 10px; }
+.float-field:focus-within input { border-color: var(--gold); outline: 3px solid rgba(232,169,60,.16); }
+.uid-input-row .float-field { flex: 1; min-width: 0; margin: 0; }
+.float-password-toggle { position: absolute; top: 4px; right: 4px; display: grid; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); place-items: center; }
+.float-password-toggle:hover,
+.float-password-toggle[aria-pressed="true"] { background: var(--surface-soft); color: var(--brand); }
+.float-password-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+#login-password { padding-right: 50px; }
 .uid-input-row { display: flex; gap: 10px; }
 .uid-input-row input { flex: 1; min-width: 0; font-size: 17px; letter-spacing: 1px; }
 .field-help { margin: 8px 0 0; color: var(--muted); font-size: 11px; }

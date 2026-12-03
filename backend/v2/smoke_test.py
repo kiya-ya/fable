@@ -73,8 +73,14 @@ try:
     check('2.0 正式页面', response.ok and '培训师工作台 2.0' in response.text, response.status_code)
     check('安全响应头', response.headers.get('X-Frame-Options') == 'DENY'
           and "frame-ancestors 'none'" in response.headers.get('Content-Security-Policy', ''), str(response.headers))
+    check('登录与绑定浮动表单', response.text.count('data-float-field') == 3
+          and 'for="login-uid"' in response.text and 'for="login-password"' in response.text
+          and 'for="bind-uid"' in response.text and 'id="login-password-toggle"' in response.text, response.status_code)
     response = requests.get(f'{BASE}/v2/live.js', timeout=10)
     check('真实 API 适配脚本可访问', response.ok and 'liveApi' in response.text, response.status_code)
+    response = requests.get(f'{BASE}/v2/app.js', timeout=10)
+    check('解散按钮不固化演示处理函数', "addEventListener('click', () => confirmUnbind())" in response.text
+          and "addEventListener('click', confirmUnbind)" not in response.text, response.status_code)
     response = requests.get(f'{BASE}/api/v2/rewards', timeout=10)
     check('未登录业务接口 401', response.status_code == 401, response.status_code)
 

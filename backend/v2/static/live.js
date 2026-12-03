@@ -327,6 +327,26 @@ $('#password-form').addEventListener('submit', (event) => {
     .finally(() => { submit.disabled = false; });
 }, true);
 
+function syncFloatField(input) {
+  const field = input?.closest('[data-float-field]');
+  if (field) field.classList.toggle('is-filled', Boolean(input.value));
+}
+
+['login-uid', 'login-password', 'bind-uid'].forEach((id) => {
+  const input = document.getElementById(id);
+  if (!input) return;
+  input.addEventListener('input', () => syncFloatField(input));
+  syncFloatField(input);
+});
+
+$('#login-password-toggle').addEventListener('click', () => {
+  const input = $('#login-password');
+  const show = input.type === 'password';
+  input.type = show ? 'text' : 'password';
+  $('#login-password-toggle').setAttribute('aria-pressed', show ? 'true' : 'false');
+  $('#login-password-toggle').setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+});
+
 $('#login-form').addEventListener('submit', async (event) => {
   event.preventDefault();
   event.stopImmediatePropagation();

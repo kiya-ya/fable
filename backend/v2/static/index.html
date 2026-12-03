@@ -43,6 +43,7 @@
         <button class="nav-item" data-view="bind"><svg><use href="#i-plus"/></svg><span>绑定新妹妹</span></button>
         <button class="nav-item" data-view="rewards"><svg><use href="#i-gift"/></svg><span>奖励与历史</span><b id="reward-nav-count">2</b></button>
         <button class="nav-item" data-view="rules"><svg><use href="#i-book"/></svg><span>规则与帮助</span></button>
+        <a class="nav-item return-link" href="/portal-v2"><svg><use href="#i-home"/></svg><span>返回学习首页</span></a>
       </nav>
       <div class="side-cycle">
         <div class="side-cycle-top"><svg><use href="#i-shield"/></svg><span>奖励周期保护</span></div>
@@ -58,7 +59,7 @@
 
     <header class="mobile-header">
       <div class="brand"><img src="/v2/assets/logo.jpg" alt="点点开黑"><div><strong>培训师工作台</strong><span>当前用户 · --</span></div></div>
-      <button class="icon-btn" id="mobile-menu" aria-label="账户菜单"><svg><use href="#i-menu"/></svg></button>
+      <div class="mobile-actions"><a class="icon-btn return-link" href="/portal-v2" aria-label="返回学习首页" title="返回学习首页"><svg><use href="#i-home"/></svg></a><button class="icon-btn" id="mobile-menu" aria-label="账户菜单"><svg><use href="#i-menu"/></svg></button></div>
     </header>
 
     <main class="main-content" id="main-content">
@@ -107,8 +108,7 @@
           <section class="form-panel">
             <div class="step-indicator"><div class="active"><b>1</b><span>输入 UID</span></div><i></i><div><b>2</b><span>资格核验</span></div><i></i><div><b>3</b><span>确认绑定</span></div></div>
             <form id="lookup-form">
-              <label class="field-label" for="bind-uid">妹妹 UID</label>
-              <div class="uid-input-row"><input id="bind-uid" inputmode="numeric" autocomplete="off" placeholder="请输入妹妹 UID" aria-describedby="uid-help"><button class="btn primary" type="submit"><svg><use href="#i-search"/></svg>查询</button></div>
+              <div class="uid-input-row"><div class="field-label float-field" data-float-field><input id="bind-uid" inputmode="numeric" autocomplete="off" placeholder=" " aria-describedby="uid-help"><label for="bind-uid">妹妹 UID</label></div><button class="btn primary" type="submit"><svg><use href="#i-search"/></svg>查询</button></div>
               <p class="field-help" id="uid-help">培训师固定为当前登录账号，请输入需要查询或绑定的妹妹 UID。</p>
             </form>
             <div id="lookup-result" class="lookup-result" aria-live="polite"></div>
@@ -198,7 +198,7 @@
     <div class="login-brand"><img src="/v2/assets/logo.jpg" alt="点点开黑"><span>点点开黑</span></div>
     <div class="login-layout">
       <section class="login-story"><span class="hero-kicker"><svg><use href="#i-spark"/></svg>培训师工作台 · 全新 2.0</span><h1><span>把每一位新人，</span><span>带成能独当一面的王牌。</span></h1><p>名额、绑定、奖励与成长记录，在一个清晰的工作台里完成。</p><div class="story-points"><span><svg><use href="#i-check"/></svg>4 周周期一目了然</span><span><svg><use href="#i-check"/></svg>绑定资格提前核验</span><span><svg><use href="#i-check"/></svg>历史奖励清楚可追溯</span></div></section>
-      <form class="login-card" id="login-form" novalidate><p class="eyebrow">WELCOME BACK</p><h2>欢迎回来</h2><p>使用 UID 和密码进入培训师工作台</p><label class="field-label">UID<input id="login-uid" inputmode="numeric" autocomplete="username" required></label><label class="field-label">密码<input id="login-password" type="password" autocomplete="current-password" aria-describedby="login-error" required></label><label class="field-label hidden" id="login-nickname-row">昵称（首次登录）<input id="login-nickname" autocomplete="nickname" placeholder="无法自动获取昵称时请填写"></label><p class="login-error hidden" id="login-error" role="alert"></p><button class="btn primary login-submit" type="submit"><span id="login-submit-label">进入培训师工作台</span><svg><use href="#i-arrow"/></svg></button><span class="login-tip">请输入真实 UID 和密码；登录限流与安全令牌已启用</span></form>
+      <form class="login-card" id="login-form" novalidate><p class="eyebrow">WELCOME BACK</p><h2>欢迎回来</h2><p>使用 UID 和密码进入培训师工作台</p><div class="field-label float-field" data-float-field><input id="login-uid" inputmode="numeric" autocomplete="username" placeholder=" " required><label for="login-uid">UID</label></div><div class="field-label float-field" data-float-field><input id="login-password" type="password" autocomplete="current-password" aria-describedby="login-error" placeholder=" " required><label for="login-password">密码</label><button class="float-password-toggle" id="login-password-toggle" type="button" aria-label="显示密码" aria-pressed="false" aria-controls="login-password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><label class="field-label hidden" id="login-nickname-row">昵称（首次登录）<input id="login-nickname" autocomplete="nickname" placeholder="无法自动获取昵称时请填写"></label><p class="login-error hidden" id="login-error" role="alert"></p><button class="btn primary login-submit" type="submit"><span id="login-submit-label">进入培训师工作台</span><svg><use href="#i-arrow"/></svg></button><span class="login-tip">请输入真实 UID 和密码；登录限流与安全令牌已启用</span></form>
     </div>
     <div class="login-transition" aria-hidden="true"><div><img src="/v2/assets/logo.jpg" alt=""><strong>正在进入培训师工作台</strong><span class="transition-track"><i></i></span><svg><use href="#i-arrow"/></svg></div></div>
   </div>

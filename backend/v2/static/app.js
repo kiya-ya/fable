@@ -282,6 +282,7 @@ function resetLookup() {
   state.candidate = null;
   $('#lookup-result').innerHTML = '';
   $('#bind-uid').value = '';
+  syncFloatField($('#bind-uid'));
   $('#bind-uid').focus();
   setBindStep(1);
 }
@@ -319,7 +320,7 @@ $('#trainee-list').addEventListener('click', (event) => {
   const card = event.target.closest('[data-trainee]');
   if (card) openTrainee(Number(card.dataset.trainee));
 });
-$('#confirm-unbind').addEventListener('click', confirmUnbind);
+$('#confirm-unbind').addEventListener('click', () => confirmUnbind());
 $('#lookup-form').addEventListener('submit', (event) => {
   event.preventDefault();
   const uid = $('#bind-uid').value.trim();

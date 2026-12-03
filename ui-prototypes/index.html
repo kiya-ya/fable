@@ -1,0 +1,1389 @@
+<!doctype html>
+<!-- Card interaction adapted from Bencho Card Swap; see BENCHO-LICENSE.txt. -->
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>点点开黑 · UI 模板对比</title>
+  <style>
+    * { box-sizing: border-box; }
+    :root { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; color: #211f25; }
+    body { margin: 0; background: #e8e9ee; }
+    button { font: inherit; cursor: pointer; }
+    button:focus-visible, a:focus-visible { outline: 3px solid rgba(232,169,60,.65); outline-offset: 3px; }
+    button { -webkit-tap-highlight-color: transparent; }
+    img { max-width: 100%; }
+    .prototype-toolbar { width: min(100% - 24px, 620px); margin: 18px auto 12px; padding: 14px; border-radius: 18px; background: #fff; box-shadow: 0 8px 30px rgba(25,25,35,.08); }
+    .prototype-toolbar h1 { margin: 0 0 4px; font-size: 16px; }
+    .prototype-toolbar p { margin: 0 0 12px; color: #6b6872; font-size: 12px; }
+    .theme-switch { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .theme-switch button { min-height: 44px; padding: 8px 6px; border: 1px solid #d9d7de; border-radius: 11px; background: #fff; color: #3d3942; font-size: 12px; font-weight: 700; }
+    .theme-switch button.active { border-color: #211f25; background: #211f25; color: #fff; }
+    .device { position: relative; width: min(100%, 430px); min-height: 100vh; margin: 0 auto; overflow: hidden; background: var(--bg); box-shadow: 0 12px 50px rgba(20,20,30,.14); }
+    .app-main { min-height: 100vh; padding-bottom: calc(96px + env(safe-area-inset-bottom)); background: var(--bg); color: var(--text); }
+    .bottom-nav { position: fixed; z-index: 50; left: 50%; bottom: 0; transform: translateX(-50%); display: grid; grid-template-columns: repeat(var(--nav-count,4), 1fr); width: min(100%, 430px); padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--nav-border); background: var(--nav-bg); backdrop-filter: blur(18px); }
+    .bottom-nav button { display: flex; min-height: 52px; padding: 5px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--muted); flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; }
+    .bottom-nav button.active { color: var(--primary); background: var(--nav-active); font-weight: 800; }
+    .bottom-nav svg, .icon svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .brand { display: flex; align-items: center; gap: 9px; font-weight: 850; }
+    .brand img { width: 38px; height: 38px; border-radius: 50%; }
+    .menu-button { display: grid; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: var(--soft); color: var(--text); place-items: center; }
+    .menu-button svg { width: 21px; height: 21px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+    .page-pad { padding: 20px; }
+    .eyebrow { color: var(--muted); font-size: 11px; font-weight: 800; letter-spacing: .06em; }
+    .muted { color: var(--muted); }
+    .primary-button, .secondary-button { min-height: 46px; padding: 0 18px; border-radius: var(--button-radius); font-weight: 800; }
+    .primary-button { border: 1px solid var(--primary); background: var(--primary); color: var(--on-primary); }
+    .secondary-button { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+    .text-button { min-height: 44px; padding: 0; border: 0; background: transparent; color: var(--primary); font-weight: 800; }
+    .section-title { margin: 0; font-size: 21px; }
+    .section-head { display: flex; margin-bottom: 14px; align-items: end; justify-content: space-between; gap: 12px; }
+    .section-head small { color: var(--muted); }
+    .status-pill { display: inline-flex; min-height: 26px; padding: 4px 9px; border-radius: 99px; background: var(--soft); color: var(--primary); align-items: center; font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .progress-track { height: 7px; overflow: hidden; border-radius: 99px; background: var(--track); }
+    .progress-track i { display: block; height: 100%; border-radius: inherit; background: var(--primary); }
+    .course-row { display: flex; min-height: 70px; padding: 14px 0; border-bottom: 1px solid var(--border); align-items: center; gap: 12px; }
+    .course-row .course-number { display: grid; width: 34px; height: 34px; flex: 0 0 auto; border-radius: 50%; background: var(--soft); color: var(--primary); place-items: center; font-size: 12px; font-weight: 850; }
+    .course-row .course-copy { min-width: 0; flex: 1; }
+    .course-row b { display: block; margin-bottom: 4px; font-size: 14px; }
+    .course-row small { color: var(--muted); font-size: 11px; }
+    .course-row .go { width: 34px; height: 34px; padding: 0; border: 0; border-radius: 50%; background: var(--soft); color: var(--primary); }
+    .template-tag { font-size: 10px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; }
+    .toast { position: fixed; z-index: 100; left: 50%; bottom: 92px; transform: translateX(-50%); width: max-content; max-width: calc(100% - 40px); padding: 11px 16px; border-radius: 10px; background: rgba(20,20,26,.92); color: #fff; font-size: 12px; opacity: 0; pointer-events: none; transition: opacity .18s ease; }
+    .toast.show { opacity: 1; }
+
+    body[data-theme="a"] { --bg: #f4f5f1; --surface: #fffdf8; --text: #211f25; --muted: #696570; --primary: #6d50af; --on-primary: #fff; --soft: #ece6f6; --border: #d7d3d9; --track: #dfdbe5; --button-radius: 4px; --nav-bg: rgba(250,250,247,.94); --nav-border: #d7d3d9; --nav-active: #ece6f6; }
+    body[data-theme="a"] .app-main { font-family: "Microsoft YaHei", sans-serif; }
+    body[data-theme="a"] .serif, body[data-theme="a"] h1, body[data-theme="a"] h2 { font-family: "Songti SC", "SimSun", serif; }
+    .a-poster { position: relative; height: 248px; overflow: hidden; background: #f5b301; }
+    .a-poster img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+    .a-poster button { position: absolute; right: 14px; bottom: 14px; min-height: 36px; border: 0; border-radius: 4px; background: rgba(33,31,37,.88); color: #fff; padding: 0 12px; font-size: 11px; }
+    .a-brand-row { display: flex; padding: 15px 18px 4px; align-items: center; justify-content: space-between; }
+    .a-intro { padding: 16px 20px 20px; }
+    .a-intro h1 { margin: 7px 0 5px; font-size: 30px; font-weight: 500; letter-spacing: -.04em; }
+    .a-intro p { margin: 0; color: var(--muted); font-size: 12px; }
+    .a-next { margin: 0 18px 24px; padding: 16px; border-left: 4px solid var(--primary); background: #e9e2f3; }
+    .a-next h2 { margin: 5px 0 8px; font-size: 22px; }
+    .a-next p { margin: 0 0 12px; color: #5d5566; font-size: 12px; line-height: 1.6; }
+    .a-next-bottom { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .a-directory { border-top: 3px solid var(--text); }
+    .a-directory button { display: grid; width: 100%; min-height: 77px; padding: 12px 2px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); grid-template-columns: 40px 1fr 24px; align-items: center; gap: 12px; text-align: left; }
+    .a-directory .icon { display: grid; width: 38px; height: 38px; border: 1px solid currentColor; border-radius: 50%; place-items: center; }
+    .a-directory b { display: block; margin-bottom: 3px; font-family: "Songti SC", "SimSun", serif; font-size: 20px; }
+    .a-directory small { color: var(--muted); }
+    .a-mag-cover { position: relative; min-height: 245px; margin: 18px; overflow: hidden; background: #d9cdef; }
+    .a-mag-cover img { position: absolute; right: 0; bottom: 0; width: 44%; height: 100%; object-fit: cover; }
+    .a-mag-cover .cover-copy { position: relative; z-index: 1; width: 64%; padding: 24px 0 20px 20px; }
+    .a-mag-cover h1 { margin: 12px 0; font-size: 36px; line-height: 1.15; font-weight: 500; }
+    .a-mag-cover p { color: #554d5e; font-size: 12px; line-height: 1.7; }
+    .a-progress-band { display: grid; margin: 0 18px 22px; padding: 15px 0; border-top: 1px solid var(--text); border-bottom: 1px solid var(--text); grid-template-columns: 1fr auto; align-items: center; }
+    .a-progress-band strong { font-family: "Songti SC", serif; font-size: 30px; font-weight: 500; }
+    .a-exam-card { margin-bottom: 18px; border: 1px solid var(--text); background: var(--surface); }
+    .a-exam-card .exam-art { width: 100%; height: 120px; object-fit: cover; object-position: top; }
+    .a-exam-card .exam-content { padding: 18px; }
+    .a-exam-card h2 { margin: 6px 0 8px; font-size: 24px; }
+    .a-exam-card p { color: var(--muted); font-size: 12px; line-height: 1.6; }
+    .a-exam-actions { display: flex; margin-top: 14px; align-items: center; justify-content: space-between; gap: 10px; }
+    .a-profile { padding: 22px 20px 18px; border-bottom: 1px solid var(--border); }
+    .a-profile-title { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+    .a-profile-title h1 { margin: 6px 0 20px; font-size: 29px; font-weight: 500; }
+    .a-profile-user { display: flex; align-items: center; gap: 13px; }
+    .a-profile-user img { width: 58px; height: 58px; border-radius: 50%; }
+    .a-profile-user b { display: block; margin-bottom: 4px; font-family: "Songti SC", serif; font-size: 24px; }
+    .a-qual { padding: 18px 0; border-bottom: 1px dashed var(--border); }
+    .a-qual-head { display: flex; margin-bottom: 14px; align-items: center; justify-content: space-between; }
+    .a-steps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+    .a-step { position: relative; text-align: center; color: var(--muted); font-size: 10px; }
+    .a-step i { display: grid; width: 28px; height: 28px; margin: 0 auto 6px; border-radius: 50%; background: var(--soft); color: var(--primary); place-items: center; font-style: normal; font-weight: 900; }
+    .a-step.done { color: var(--primary); font-weight: 800; }
+    .a-result { display: flex; padding: 15px 0; border-bottom: 1px solid var(--border); align-items: center; justify-content: space-between; }
+    .a-result strong { color: #16805b; font-size: 20px; }
+
+    body[data-theme="b"] { --bg: #fff8f1; --surface: #fff; --text: #342821; --muted: #806f65; --primary: #bd3832; --on-primary: #fff; --soft: #fff0d7; --border: #f0e3d9; --track: #f3e3d8; --button-radius: 14px; --nav-bg: rgba(255,255,255,.96); --nav-border: #f0e3d9; --nav-active: #fff0d7; }
+    body[data-theme="b"] .app-main { background: linear-gradient(180deg, #ffe9b0 0, var(--bg) 310px); }
+    body[data-theme="b"] .page-pad { padding: 18px 16px; }
+    .b-top { display: flex; padding: 16px 16px 8px; align-items: center; justify-content: space-between; }
+    .b-hero { padding: 14px 18px 20px; }
+    .b-hero h1 { margin: 6px 0 4px; font-size: 28px; letter-spacing: -.04em; }
+    .b-hero p { margin: 0; color: #745e48; font-size: 13px; }
+    .b-task-card { margin: 0 16px 20px; padding: 20px; border-radius: 24px; background: #fff; box-shadow: 0 12px 32px rgba(151,91,32,.13); }
+    .b-task-card .task-top { display: flex; align-items: center; justify-content: space-between; }
+    .b-task-card h2 { margin: 14px 0 8px; font-size: 23px; line-height: 1.3; }
+    .b-task-card p { margin: 0 0 16px; color: var(--muted); font-size: 12px; }
+    .b-task-card .primary-button { width: 100%; margin-top: 16px; }
+    .b-quick { display: grid; margin: 0 16px 24px; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+    .b-quick button { min-height: 80px; padding: 8px 2px; border: 0; border-radius: 18px; background: rgba(255,255,255,.8); color: var(--text); font-size: 11px; }
+    .b-quick .icon { display: grid; width: 38px; height: 38px; margin: 0 auto 6px; border-radius: 14px; background: var(--soft); color: var(--primary); place-items: center; }
+    .b-list-card { margin: 0 16px 16px; padding: 4px 16px; border-radius: 20px; background: #fff; }
+    .b-list-card .course-row:last-child { border-bottom: 0; }
+    .b-list-card .course-row .go { background: #fff0d7; }
+    .b-package-tabs { display: flex; margin: 14px 16px; padding: 4px; border-radius: 15px; background: #f2e9e1; }
+    .b-package-tabs button { min-height: 42px; flex: 1; border: 0; border-radius: 12px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; }
+    .b-package-tabs button.active { background: #fff; color: var(--primary); box-shadow: 0 2px 8px rgba(60,40,30,.06); }
+    .b-learn-head h1, .b-page-title h1 { margin: 6px 0; font-size: 27px; }
+    .b-learn-summary { display: flex; margin: 16px 16px 4px; align-items: center; justify-content: space-between; }
+    .b-learn-summary strong { font-size: 14px; }
+    .b-sticky-cta { position: sticky; z-index: 10; bottom: 76px; margin: 18px 16px 0; }
+    .b-sticky-cta button { width: 100%; box-shadow: 0 8px 20px rgba(233,79,69,.25); }
+    .b-readiness { margin: 16px; padding: 20px; border-radius: 22px; background: #342821; color: #fff; }
+    .b-readiness h2 { margin: 8px 0; font-size: 23px; }
+    .b-readiness p { margin: 0; color: #e9dcd4; font-size: 12px; line-height: 1.6; }
+    .b-readiness .big { float: right; color: #ffd270; font-size: 32px; font-weight: 900; }
+    .b-exam-list { margin: 0 16px; }
+    .b-exam-item { margin-bottom: 12px; padding: 17px; border-radius: 20px; background: #fff; }
+    .b-exam-item h3 { margin: 8px 0 5px; font-size: 17px; }
+    .b-exam-item p { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+    .b-exam-item .primary-button { width: 100%; }
+    .b-profile-card { margin: 8px 16px 18px; padding: 22px 18px; border-radius: 24px; background: #fff; box-shadow: 0 10px 26px rgba(151,91,32,.1); }
+    .b-profile-user { display: flex; align-items: center; gap: 14px; }
+    .b-profile-user img { width: 62px; height: 62px; border-radius: 22px; }
+    .b-profile-user h1 { margin: 0 0 5px; font-size: 24px; }
+    .b-profile-user p { margin: 0; color: var(--muted); font-size: 12px; }
+    .b-stats { display: grid; margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--border); grid-template-columns: repeat(3, 1fr); text-align: center; }
+    .b-stats strong { display: block; margin-bottom: 4px; font-size: 21px; }
+    .b-stats small { color: var(--muted); }
+    .b-menu { margin: 0 16px 16px; overflow: hidden; border-radius: 20px; background: #fff; }
+    .b-menu button { display: flex; width: 100%; min-height: 58px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); align-items: center; justify-content: space-between; text-align: left; }
+    .b-menu button:last-child { border-bottom: 0; }
+    .b-menu span { display: flex; align-items: center; gap: 10px; }
+    .b-menu .icon { color: var(--primary); }
+
+    body[data-theme="c"] { --bg: #f3f5f9; --surface: #fff; --text: #17233b; --muted: #68738a; --primary: #176b63; --on-primary: #fff; --soft: #e1f1ed; --border: #e2e6ed; --track: #dfe5e7; --button-radius: 10px; --nav-bg: rgba(255,255,255,.97); --nav-border: #e2e6ed; --nav-active: #e1f1ed; }
+    .c-dark-head { padding: 20px 20px 64px; background: #17233b; color: #fff; }
+    .c-dark-head .brand { color: #fff; }
+    .c-head-row { display: flex; align-items: center; justify-content: space-between; }
+    .c-dark-head .menu-button { background: rgba(255,255,255,.1); color: #fff; }
+    .c-greeting { margin-top: 26px; }
+    .c-greeting h1 { margin: 5px 0; font-size: 27px; letter-spacing: -.03em; }
+    .c-greeting p { margin: 0; color: #b9c3d7; font-size: 12px; }
+    .c-overlap { position: relative; margin: -44px 16px 18px; padding: 18px; border-radius: 16px; background: #fff; box-shadow: 0 12px 32px rgba(23,35,59,.12); }
+    .c-goal { display: flex; align-items: center; gap: 16px; }
+    .c-ring { display: grid; width: 68px; height: 68px; flex: 0 0 auto; border-radius: 50%; background: conic-gradient(#38a89b 60%, #e6ecef 0); place-items: center; }
+    .c-ring::after { content: "3/5"; display: grid; width: 54px; height: 54px; border-radius: 50%; background: #fff; color: #17233b; place-items: center; font-size: 16px; font-weight: 850; }
+    .c-goal h2 { margin: 0 0 5px; font-size: 17px; }
+    .c-goal p { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+    .c-next { margin: 0 16px 20px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+    .c-next h2 { margin: 8px 0; font-size: 20px; }
+    .c-next p { margin: 0 0 15px; color: var(--muted); font-size: 12px; }
+    .c-next .primary-button { width: 100%; margin-top: 15px; }
+    .c-metrics { display: grid; margin: 0 16px 22px; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+    .c-metrics button { min-height: 86px; padding: 12px 5px; border: 1px solid var(--border); border-radius: 14px; background: #fff; color: var(--text); }
+    .c-metrics .icon { display: grid; margin-bottom: 6px; color: var(--primary); place-items: center; }
+    .c-metrics b { display: block; font-size: 13px; }
+    .c-metrics small { color: var(--muted); font-size: 10px; }
+    .c-section { margin: 0 16px 18px; }
+    .c-panel { overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+    .c-panel-pad { padding: 18px; }
+    .c-learn-banner { padding: 22px 20px 48px; background: #17233b; color: #fff; }
+    .c-learn-banner h1 { margin: 7px 0; font-size: 26px; }
+    .c-learn-banner p { margin: 0 0 20px; color: #b9c3d7; font-size: 12px; }
+    .c-learn-banner .progress-track { background: rgba(255,255,255,.16); }
+    .c-learn-banner .progress-track i { background: #5dc5b7; }
+    .c-filter { display: flex; margin: -24px 16px 18px; padding: 5px; border-radius: 13px; background: #fff; box-shadow: 0 6px 20px rgba(23,35,59,.09); }
+    .c-filter button { min-height: 40px; flex: 1; border: 0; border-radius: 9px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 750; }
+    .c-filter button.active { background: var(--soft); color: var(--primary); }
+    .c-lesson { display: flex; padding: 16px; border-bottom: 1px solid var(--border); align-items: center; gap: 12px; }
+    .c-lesson:last-child { border-bottom: 0; }
+    .c-lesson img { width: 62px; height: 62px; border-radius: 11px; object-fit: cover; }
+    .c-lesson .lesson-copy { min-width: 0; flex: 1; }
+    .c-lesson h3 { margin: 0 0 6px; font-size: 14px; }
+    .c-lesson p { margin: 0; color: var(--muted); font-size: 11px; }
+    .c-lesson .go { width: 38px; height: 38px; border: 0; border-radius: 10px; background: var(--soft); color: var(--primary); }
+    .c-ready { margin: 18px 16px; padding: 18px; border: 1px solid #b9ddd3; border-radius: 16px; background: #eaf6f2; }
+    .c-ready h2 { margin: 7px 0; font-size: 19px; }
+    .c-ready p { margin: 0; color: #4e6e67; font-size: 12px; line-height: 1.6; }
+    .c-exam-panel { margin: 0 16px 14px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: #fff; }
+    .c-exam-panel h2 { margin: 8px 0 6px; font-size: 19px; }
+    .c-exam-panel > p { margin: 0 0 16px; color: var(--muted); font-size: 12px; }
+    .c-exam-meta { display: flex; margin-bottom: 15px; gap: 16px; color: var(--muted); font-size: 11px; }
+    .c-exam-panel .primary-button { width: 100%; }
+    .c-chapter { display: flex; padding: 13px 0; border-top: 1px solid var(--border); align-items: center; justify-content: space-between; gap: 8px; }
+    .c-chapter b { font-size: 12px; }
+    .c-chapter small { display: block; margin-top: 3px; color: var(--muted); }
+    .c-profile-head { padding: 24px 20px; background: #fff; }
+    .c-profile-head .head-actions { display: flex; justify-content: flex-end; gap: 8px; }
+    .c-profile-user { display: flex; margin-top: 8px; align-items: center; gap: 14px; }
+    .c-profile-user img { width: 64px; height: 64px; border-radius: 18px; }
+    .c-profile-user h1 { margin: 0 0 5px; font-size: 24px; }
+    .c-profile-user p { margin: 0; color: var(--muted); font-size: 12px; }
+    .c-data-grid { display: grid; margin: 14px 16px 20px; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+    .c-data-grid div { padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: #fff; }
+    .c-data-grid strong { display: block; margin-bottom: 5px; font-size: 22px; }
+    .c-data-grid small { color: var(--muted); }
+    .c-timeline { padding: 4px 16px; }
+    .c-timeline-item { position: relative; padding: 13px 0 13px 25px; border-left: 2px solid var(--border); }
+    .c-timeline-item::before { content: ""; position: absolute; left: -6px; top: 19px; width: 10px; height: 10px; border-radius: 50%; background: var(--primary); }
+    .c-timeline-item:last-child { border-left-color: transparent; }
+    .c-timeline-item b { display: block; margin-bottom: 4px; font-size: 13px; }
+    .c-timeline-item small { color: var(--muted); }
+
+    body[data-theme="d"] { --bg: #f6f3ed; --surface: #fffdf9; --text: #2f2118; --muted: #57493f; --primary: #64300f; --on-primary: #fffaf2; --soft: #f1e7d8; --border: #e4dcd0; --track: #e7ddcf; --button-radius: 12px; --nav-bg: rgba(255,250,242,.94); --nav-border: #e4dcd0; --nav-active: transparent; }
+    body[data-theme="d"] .device { background: var(--bg); }
+    body[data-theme="d"] .app-main { background: var(--bg); }
+    body[data-theme="d"] .bottom-nav { --nav-index: 0; padding: 7px 8px calc(7px + env(safe-area-inset-bottom)); background: linear-gradient(120deg,rgba(255,255,255,.94),rgba(255,247,232,.88)); box-shadow: 0 -8px 24px rgba(60,42,26,.07); }
+    body[data-theme="d"] .bottom-nav .nav-slider { position: absolute; top: 7px; left: 8px; width: calc((100% - 16px)/var(--nav-count,4)); height: 52px; border: 1px solid rgba(232,169,60,.2); border-radius: 12px; background: rgba(238,215,178,.7); box-shadow: inset 0 1px 0 rgba(255,255,255,.75),0 4px 12px rgba(139,78,36,.07); transform: translateX(calc(var(--nav-index)*100%)); transition: transform .32s cubic-bezier(.2,.75,.2,1); }
+    body[data-theme="d"] .bottom-nav button { position: relative; z-index: 1; }
+    body[data-theme="d"] .bottom-nav button.active svg { transform: translateY(-2px); stroke-width: 2.3; }
+    .nav-slider { display: none; }
+    body[data-theme="d"] .nav-slider { display: block; }
+    .d-top { display: flex; padding: 16px 18px 8px; align-items: center; justify-content: space-between; }
+    .d-top .brand img { width: 43px; height: 43px; border-radius: 13px; }
+    .d-heading { padding: 18px 20px 22px; }
+    .d-heading h1 { margin: 0 0 8px; font-size: 29px; line-height: 1.25; letter-spacing: -.03em; }
+    .d-heading p { margin: 0; color: var(--muted); font-size: 13px; }
+    .d-hero { position: relative; display: flex; min-height: 244px; margin: 0 16px 22px; overflow: hidden; border-radius: 24px; background: #2f2118; color: #fff9ed; box-shadow: 0 20px 45px rgba(47,33,24,.14); }
+    .d-hero-copy { position: relative; z-index: 1; width: 61%; padding: 25px 0 24px 22px; }
+    .d-hero-copy .eyebrow { color: #edc77d; }
+    .d-hero h2 { margin: 14px 0 10px; font-size: 24px; line-height: 1.35; }
+    .d-hero p { margin: 0 0 18px; color: #d8cabe; font-size: 12px; line-height: 1.7; }
+    .d-hero .primary-button { border-color: #f1bd5c; background: #f1bd5c; color: #2f2118; }
+    .d-hero-art { position: absolute; right: 0; bottom: 0; width: 42%; height: 100%; object-fit: cover; object-position: top right; }
+    .d-progress { display: grid; grid-template-columns: auto 1fr; gap: 4px 14px; margin: 0 16px 24px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); align-items: center; }
+    .d-progress strong { grid-row: 1/3; font-size: 34px; font-variant-numeric: tabular-nums; }
+    .d-progress strong small { color: var(--muted); font-size: 16px; }
+    .d-progress span { color: var(--muted); font-size: 11px; }
+    .d-progress .progress-track i { background: #e8a93c; }
+    .d-directory { display: grid; margin: 0 16px 28px; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+    .d-directory button { display: flex; min-height: 132px; padding: 15px 7px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); flex-direction: column; align-items: center; justify-content: center; gap: 7px; text-align: center; }
+    .d-directory .icon { display: grid; width: 44px; height: 44px; border-radius: 13px; background: var(--soft); color: var(--primary); place-items: center; }
+    .d-directory b { font-size: 15px; }
+    .d-directory small { color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .d-section { margin: 0 16px 24px; }
+    .d-section .section-head { padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+    .d-panel { overflow: hidden; padding: 4px 15px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-panel .course-row:last-child { border-bottom: 0; }
+    .d-panel .course-number { border-radius: 11px; }
+    .d-panel .go { border-radius: 10px; }
+    .d-package-tabs { display: grid; grid-template-columns: repeat(2,1fr); gap: 5px; margin: 0 16px 16px; padding: 5px; border: 1px solid var(--border); border-radius: 14px; background: #f0ebe2; }
+    .d-package-tabs button { min-height: 44px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; }
+    .d-package-tabs button.active { background: var(--text); color: #fffaf2; }
+    .d-exam-card { margin: 0 16px 16px; padding: 20px; border: 1px solid var(--border); border-radius: 17px; background: var(--surface); }
+    .d-exam-card h2 { margin: 12px 0 8px; font-size: 21px; }
+    .d-exam-card p { margin: 0 0 16px; color: var(--muted); font-size: 12px; line-height: 1.7; }
+    .d-exam-card .primary-button,
+    .d-exam-card .secondary-button { width: 100%; }
+    .d-profile { margin: 12px 16px 18px; padding: 22px; border-radius: 20px; background: #2f2118; color: #fff9ed; box-shadow: 0 16px 36px rgba(47,33,24,.14); }
+    .d-profile-user { display: flex; align-items: center; gap: 14px; }
+    .d-profile-user img { width: 58px; height: 58px; border-radius: 16px; }
+    .d-profile-user h1 { margin: 0 0 4px; font-size: 24px; }
+    .d-profile-user p { margin: 0; color: #d8cabe; font-size: 12px; }
+    .d-profile .b-stats { border-top-color: rgba(255,255,255,.14); }
+    .d-profile .b-stats small { color: #d8cabe; }
+    .d-menu { margin: 0 16px 16px; overflow: hidden; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-menu button { display: flex; width: 100%; min-height: 60px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); align-items: center; justify-content: space-between; text-align: left; }
+    .d-menu button:last-child { border-bottom: 0; }
+    .d-menu button > span:first-child { display: flex; align-items: center; gap: 10px; }
+    .d-menu .icon { color: var(--primary); }
+    .d-poster { position: relative; margin: 0 16px 20px; overflow: hidden; border-radius: 20px; background: #2f2118; box-shadow: 0 16px 36px rgba(47,33,24,.14); }
+    .d-poster-track { display: flex; transform: translateX(0); transition: transform .46s cubic-bezier(.16,1,.3,1); }
+    .d-poster-slide { position: relative; flex: 0 0 100%; width: 100%; height: 238px; padding: 0; border: 0; background: #2f2118; color: #fff; text-align: left; }
+    .d-poster-slide > img { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top; }
+    .d-poster-caption { position: absolute; right: 14px; bottom: 14px; left: 14px; padding: 11px 13px; border-radius: 12px; background: rgba(47,33,24,.9); color: #fff9ed; }
+    .d-poster-caption strong,
+    .d-poster-caption small { display: block; }
+    .d-poster-caption strong { font-size: 15px; }
+    .d-poster-caption small { margin-top: 3px; color: #d8cabe; font-size: 11px; }
+    .d-poster-count { position: absolute; top: 12px; left: 12px; padding: 4px 9px; border-radius: 99px; background: rgba(47,33,24,.88); color: #fff9ed; font-size: 10px; font-variant-numeric: tabular-nums; }
+    .d-poster-dots { position: absolute; top: 7px; right: 8px; display: flex; }
+    .d-poster-dots button { position: relative; width: 28px; height: 32px; padding: 0; border: 0; background: transparent; }
+    .d-poster-dots button::after { content: ''; position: absolute; top: 13px; left: 4px; width: 18px; height: 6px; border-radius: 99px; background: #f1bd5c; opacity: .42; transform: translateX(6px) scaleX(.3333); transform-origin: left center; transition: transform .2s,opacity .2s; }
+    .d-poster-dots button.active::after { opacity: 1; transform: translateX(0) scaleX(1); }
+    .d-next { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; margin: 0 16px 24px; padding: 20px; border-radius: 18px; background: #2f2118; color: #fff9ed; align-items: center; }
+    .d-next h2 { margin: 0; font-size: 19px; line-height: 1.45; }
+    .d-next p { grid-column: 1; margin: 0; color: #d8cabe; font-size: 11px; line-height: 1.6; }
+    .d-next .primary-button { grid-column: 2; grid-row: 1/3; border-color: #f1bd5c; background: #f1bd5c; color: #2f2118; padding: 0 14px; }
+    .d-share-scroll { display: flex; gap: 12px; margin: 0 0 24px; padding: 2px 16px 14px; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-color: #d6c3a5 transparent; scrollbar-width: thin; }
+    .d-share-card { flex: 0 0 82%; max-width: 285px; min-height: 202px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); scroll-snap-align: start; text-align: left; transition: border-color .18s,box-shadow .18s; }
+    .d-share-card:hover { border-color: #d6c3a5; box-shadow: 0 10px 24px rgba(60,42,26,.08); }
+    .d-share-card:active { transform: scale(.985); }
+    .d-share-author { display: flex; margin-bottom: 12px; color: var(--primary); align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; font-weight: 800; }
+    .d-share-card h3 { margin: 0 0 8px; font-size: 17px; line-height: 1.45; }
+    .d-share-card p { display: -webkit-box; margin: 0; overflow: hidden; color: var(--muted); font-size: 12px; line-height: 1.7; -webkit-box-orient: vertical; -webkit-line-clamp: 3; }
+    .d-share-more { display: block; margin-top: 12px; color: var(--primary); font-size: 11px; font-weight: 800; transition: transform .18s; }
+    .d-share-card:hover .d-share-more { transform: translateX(3px); }
+    body[data-theme="d"] .d-directory button { transition: border-color .18s,box-shadow .18s,transform .12s; }
+    body[data-theme="d"] .d-directory button:hover { border-color: #d6c3a5; box-shadow: 0 10px 24px rgba(60,42,26,.08); }
+    body[data-theme="d"] .d-directory button:active { transform: scale(.975); }
+    body[data-theme="d"] .d-directory .icon { transition: transform .18s; }
+    body[data-theme="d"] .d-directory button:hover .icon { transform: translateY(-2px); }
+    body[data-theme="d"] .d-page-enter { animation: d-page-in .28s cubic-bezier(.16,1,.3,1) both; }
+    @keyframes d-page-in { from { opacity: .72; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+    .d-modal { position: fixed; z-index: 120; inset: 0; display: grid; padding: 20px; background: rgba(47,33,24,.52); backdrop-filter: blur(6px); opacity: 0; visibility: hidden; pointer-events: none; place-items: center; transition: opacity .2s,visibility .2s; }
+    .d-modal.open { opacity: 1; visibility: visible; pointer-events: auto; }
+    .d-modal-card { position: relative; width: min(100%,430px); max-height: 86vh; padding: 24px; overflow-y: auto; border-radius: 20px; background: #fffdf9; color: #2f2118; box-shadow: 0 24px 60px rgba(47,33,24,.24); transform: translateY(12px) scale(.985); transition: transform .28s cubic-bezier(.16,1,.3,1); }
+    .d-modal.open .d-modal-card { transform: none; }
+    .d-modal-close { display: grid; position: absolute; top: 12px; right: 12px; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: #f0ebe2; color: #2f2118; place-items: center; }
+    .d-modal-close svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; }
+    .d-modal-card h2 { margin: 8px 44px 16px 0; font-size: 23px; line-height: 1.4; }
+    .d-modal-poster { display: block; width: 100%; height: auto; border-radius: 12px; }
+    .d-share-meta { color: var(--muted); font-size: 12px; }
+    .d-share-body { color: #4f4138; font-size: 14px; line-height: 1.95; white-space: pre-wrap; }
+    .d-feedback { display: flex; margin: 0 16px 26px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); align-items: center; justify-content: space-between; gap: 16px; }
+    .d-feedback-copy strong { display: block; font-size: 14px; }
+    .d-feedback-copy p { margin: 5px 0 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .d-feedback-actions { display: flex; flex-shrink: 0; gap: 8px; }
+    .d-like-button { display: inline-flex; min-width: 62px; min-height: 44px; padding: 0 11px; border: 1px solid var(--border); border-radius: 12px; background: #f0ebe2; color: var(--muted); align-items: center; justify-content: center; gap: 6px; font-size: 12px; font-weight: 800; transition: color .18s,background .18s,border-color .18s; }
+    .d-like-button.is-liked { border-color: #e5b8b2; background: #f7e5e1; color: #b54a42; }
+    .d-like-button.is-disliked { border-color: #d6c3a5; background: #f1e7d8; color: #64300f; }
+    .d-like-icon { position: relative; display: inline-flex; width: 21px; height: 21px; align-items: center; justify-content: center; }
+    .d-like-icon svg { width: 20px; height: 20px; fill: transparent; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .d-like-button.is-liked .d-like-icon svg { fill: currentColor; animation: d-heart-pop .32s cubic-bezier(.16,1,.3,1); }
+    .d-dislike-icon svg { transform: scaleY(-1); }
+    @keyframes d-heart-pop { 0% { transform: scale(.65); } 65% { transform: scale(1.15); } 100% { transform: scale(1); } }
+    .d-digit-wheel { position: relative; display: inline-block; width: .62em; height: 1.3em; overflow: hidden; vertical-align: bottom; }
+    .d-digit-old,
+    .d-digit-new { display: block; height: 1.3em; line-height: 1.3em; }
+    .d-digit-old { position: absolute; inset: 0; }
+    .d-digit-new.up { animation: d-digit-in-up .3s cubic-bezier(.16,1,.3,1); }
+    .d-digit-old.up { animation: d-digit-out-up .3s cubic-bezier(.16,1,.3,1); }
+    .d-digit-new.down { animation: d-digit-in-down .3s cubic-bezier(.16,1,.3,1); }
+    .d-digit-old.down { animation: d-digit-out-down .3s cubic-bezier(.16,1,.3,1); }
+    @keyframes d-digit-in-up { from { opacity: 0; transform: translateY(100%); } to { opacity: 1; transform: none; } }
+    @keyframes d-digit-out-up { to { opacity: 0; transform: translateY(-100%); } }
+    @keyframes d-digit-in-down { from { opacity: 0; transform: translateY(-100%); } to { opacity: 1; transform: none; } }
+    @keyframes d-digit-out-down { to { opacity: 0; transform: translateY(100%); } }
+    .d-like-burst { position: absolute; inset: 0; pointer-events: none; }
+    .d-like-burst i { position: absolute; top: 8px; left: 8px; width: 5px; height: 5px; border-radius: 50%; background: #e8a93c; animation: d-like-particle .48s cubic-bezier(.16,1,.3,1) both; }
+    @keyframes d-like-particle { from { opacity: 1; transform: translate(0,0) scale(.65); } to { opacity: 0; transform: translate(var(--x),var(--y)) scale(0); } }
+    .d-bind-intro { margin: 0 0 18px; color: var(--muted); font-size: 13px; line-height: 1.75; }
+    .d-float-field { position: relative; margin: 18px 0 4px; }
+    .d-float-field input { width: 100%; height: 56px; padding: 0 15px; border: 1px solid var(--border); border-radius: 12px; outline: none; background: #fffdf9; color: var(--text); font: inherit; font-size: 16px; transition: border-color .18s,box-shadow .18s; }
+    .d-float-field label { position: absolute; top: 50%; left: 12px; padding: 0 5px; background: #fffdf9; color: var(--muted); font-size: 13px; pointer-events: none; transform: translateY(-50%); transform-origin: left center; transition: top .18s,font-size .18s,color .18s; }
+    .d-float-field:focus-within label,
+    .d-float-field.is-filled label { top: 0; color: var(--primary); font-size: 11px; }
+    .d-float-field:focus-within input { border-color: #e8a93c; box-shadow: 0 0 0 3px rgba(232,169,60,.18); }
+    .d-float-field.is-error input { border-color: #b54a42; }
+    .d-float-field.is-error label { color: #b54a42; }
+    .d-field-error { min-height: 20px; margin: 5px 0 4px; color: #b54a42; font-size: 11px; }
+    .d-bind-actions { display: flex; gap: 9px; margin-top: 12px; }
+    .d-bind-actions .primary-button { flex: 1; }
+    .d-bind-result { margin-top: 18px; padding: 16px; border: 1px solid #b9d4c4; border-radius: 14px; background: #e0eee5; color: #20543d; }
+    .d-bind-result strong,
+    .d-bind-result span { display: block; }
+    .d-bind-result strong { margin-bottom: 5px; font-size: 15px; }
+    .d-bind-result span { font-size: 12px; line-height: 1.7; }
+    .d-bind-note { margin: 14px 0 0; color: var(--muted); font-size: 11px; text-align: center; }
+    .d-poster { margin: 0 0 14px; border-radius: 0 0 20px 20px; }
+    .d-poster-slide { height: 280px; }
+    .d-heading { padding: 16px 20px 18px; }
+    .d-heading h1 { margin-bottom: 5px; font-size: 24px; }
+    .d-heading p { font-size: 12px; }
+    .d-paper-deck { margin: 0 16px 28px; }
+    .d-paper-stage { position: relative; min-height: 252px; margin: 0 5px; transition: height .36s cubic-bezier(.16,1,.3,1); }
+    .d-paper-sheet { position: absolute; inset: 0; padding: 23px; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: #fffdf9; color: var(--text); box-shadow: 0 12px 28px rgba(60,42,26,.09); transform-origin: 50% 100%; transition: transform .38s cubic-bezier(.16,1,.3,1),opacity .28s,box-shadow .28s; }
+    .d-paper-sheet.is-active { z-index: 3; opacity: 1; transform: translate(0,0) rotate(0) scale(1); cursor: grab; touch-action: pan-y; }
+    .d-paper-sheet.is-dragging { cursor: grabbing; transition: none; }
+    .d-paper-sheet:not(.is-active) > * { visibility: hidden; }
+    .d-paper-sheet.is-next { z-index: 2; opacity: .82; transform: translate(-7px,9px) rotate(-2deg) scale(.985); }
+    .d-paper-sheet.is-prev { z-index: 1; opacity: .58; transform: translate(7px,16px) rotate(2deg) scale(.97); }
+    .d-paper-stage:hover .d-paper-sheet.is-next,
+    .d-paper-stage:focus-within .d-paper-sheet.is-next { transform: translate(-11px,15px) rotate(-3.5deg) scale(.985); }
+    .d-paper-stage:hover .d-paper-sheet.is-prev,
+    .d-paper-stage:focus-within .d-paper-sheet.is-prev { transform: translate(11px,25px) rotate(3.5deg) scale(.97); }
+    .d-paper-stage:focus-within .d-paper-sheet.is-active { box-shadow: 0 16px 34px rgba(60,42,26,.13); }
+    .d-paper-top { display: flex; margin-bottom: 15px; align-items: center; justify-content: space-between; gap: 12px; }
+    .d-paper-author { color: var(--primary); font-size: 11px; font-weight: 800; }
+    .d-paper-index { color: #64300f; font-size: 27px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .d-paper-sheet h3 { margin: 0 0 9px; font-size: 20px; line-height: 1.45; }
+    .d-paper-brief { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.75; }
+    .d-paper-expand { display: inline-flex; min-height: 44px; margin-top: 13px; padding: 0; border: 0; background: transparent; color: var(--primary); align-items: center; gap: 7px; font-size: 12px; font-weight: 800; }
+    .d-paper-expand svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform .28s; }
+    .d-paper-sheet.is-expanded .d-paper-expand svg { transform: rotate(180deg); }
+    .d-paper-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .36s cubic-bezier(.16,1,.3,1),opacity .22s; }
+    .d-paper-body > div { overflow: hidden; }
+    .d-paper-body p { margin: 0; padding-top: 14px; border-top: 1px solid var(--border); color: #4f4138; font-size: 13px; line-height: 1.85; }
+    .d-paper-sheet.is-expanded .d-paper-body { grid-template-rows: 1fr; opacity: 1; }
+    .d-paper-controls { display: flex; min-height: 48px; padding-top: 15px; align-items: center; justify-content: center; gap: 3px; }
+    .d-paper-controls button { position: relative; width: 30px; height: 36px; padding: 0; border: 0; background: transparent; }
+    .d-paper-controls button::after { content: ''; position: absolute; top: 15px; left: 10px; width: 6px; height: 6px; border-radius: 99px; background: #b9aa99; transition: transform .2s,background .2s; }
+    .d-paper-controls button.active::after { background: #64300f; transform: scaleX(2.4); }
+    .d-paper-hint { margin: -3px 0 0; color: var(--muted); font-size: 10px; text-align: center; }
+    body[data-theme="d"] ::selection { background: #f9e8bd; color: #2f2118; }
+
+    .d-resume { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; gap: 7px 12px; width: calc(100% - 32px); min-height: 88px; margin: 0 16px 24px; padding: 15px 16px; border: 1px solid var(--border); border-radius: 15px; background: var(--surface); color: var(--text); align-items: center; text-align: left; transition: border-color .18s,box-shadow .18s; }
+    .d-resume:hover { border-color: #d6c3a5; box-shadow: 0 8px 20px rgba(60,42,26,.07); }
+    .d-resume:active { transform: scale(.99); }
+    .d-resume-index { display: grid; width: 38px; height: 38px; border-radius: 11px; background: var(--soft); color: var(--primary); place-items: center; font-size: 12px; font-weight: 800; }
+    .d-resume-copy { min-width: 0; }
+    .d-resume-copy strong { display: block; overflow: hidden; font-size: 13px; line-height: 1.45; text-overflow: ellipsis; white-space: nowrap; }
+    .d-resume-copy small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .d-resume-value { color: var(--primary); font-size: 12px; font-weight: 800; white-space: nowrap; }
+    .d-resume-track { grid-column: 2/-1; height: 4px; overflow: hidden; border-radius: 4px; background: var(--track); }
+    .d-resume-track i { display: block; height: 100%; border-radius: inherit; background: #e8a93c; }
+    .d-exam-overview { margin: 0 16px 18px; padding: 19px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-exam-overview-head { display: flex; align-items: center; justify-content: space-between; gap: 14px; margin-bottom: 12px; }
+    .d-exam-overview-head strong { font-size: 15px; }
+    .d-exam-overview-head span { color: var(--primary); font-size: 12px; font-weight: 800; }
+    .d-exam-overview p { margin: 0 0 12px; color: var(--muted); font-size: 11px; line-height: 1.65; }
+    .d-exam-overview .progress-track i { background: #e8a93c; }
+    .d-exam-overview .primary-button,
+    .d-exam-overview .secondary-button { min-height: 38px; margin-top: 14px; padding: 0 13px; font-size: 11px; }
+    .d-exam-tabs { display: grid; grid-template-columns: repeat(2,1fr); gap: 5px; margin: 0 16px 14px; padding: 5px; border: 1px solid var(--border); border-radius: 14px; background: #f0ebe2; }
+    .d-exam-tabs button { min-height: 42px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 12px; font-weight: 800; }
+    .d-exam-tabs button.active { background: var(--text); color: #fffaf2; }
+    .d-chapter-track { margin: 0 16px 24px; padding: 4px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-chapter-step { position: relative; display: grid; grid-template-columns: 34px minmax(0,1fr) auto; gap: 11px; padding: 15px 0; border-bottom: 1px solid var(--border); align-items: center; }
+    .d-chapter-step:last-child { border-bottom: 0; }
+    .d-chapter-marker { display: grid; width: 32px; height: 32px; border-radius: 50%; background: var(--soft); color: var(--primary); place-items: center; font-size: 11px; font-weight: 800; }
+    .d-chapter-step.passed .d-chapter-marker { background: #e0eee5; color: #20543d; }
+    .d-chapter-step.current .d-chapter-marker { background: #f9e8bd; color: #64300f; }
+    .d-chapter-step.locked { color: var(--muted); }
+    .d-chapter-copy strong { display: block; font-size: 13px; line-height: 1.45; }
+    .d-chapter-copy small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .d-chapter-action { min-height: 36px; padding: 0 10px; border-radius: 10px; font-size: 10px; font-weight: 800; white-space: nowrap; }
+    .d-result-list { margin: 0 16px 18px; padding: 4px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-result-row { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 12px; width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid var(--border); background: transparent; color: var(--text); align-items: center; text-align: left; }
+    .d-result-row:last-child { border-bottom: 0; }
+    .d-result-row strong { display: block; font-size: 13px; }
+    .d-result-row small { display: block; margin-top: 4px; color: var(--muted); font-size: 10px; }
+    .d-result-score { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .d-result-score.passed { color: #20543d; }
+    .d-result-score.failed { color: #b54a42; }
+    .d-result-arrow { color: var(--muted); }
+    .d-review-note { margin: 0 16px 22px; padding: 15px; border-radius: 13px; background: #f1e7d8; color: var(--muted); font-size: 11px; line-height: 1.7; }
+    .d-qualification-list { margin: 0 16px 24px; padding: 4px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-qualification-item { padding: 16px 0; border-bottom: 1px solid var(--border); }
+    .d-qualification-item:last-child { border-bottom: 0; }
+    .d-qualification-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+    .d-qualification-head strong { font-size: 14px; }
+    .d-qualification-head button { min-height: 32px; padding: 0; border: 0; background: transparent; color: var(--primary); font-size: 11px; font-weight: 800; }
+    .d-mini-steps { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; margin-top: 14px; }
+    .d-mini-step { color: var(--muted); font-size: 10px; text-align: center; }
+    .d-mini-step i { display: grid; width: 24px; height: 24px; margin: 0 auto 5px; border-radius: 50%; background: #f0ebe2; color: var(--muted); place-items: center; font-style: normal; font-size: 10px; font-weight: 800; }
+    .d-mini-step.done { color: #20543d; }
+    .d-mini-step.done i { background: #e0eee5; color: #20543d; }
+    .d-mini-step.active { color: var(--primary); font-weight: 800; }
+    .d-mini-step.active i { background: #f9e8bd; color: #64300f; }
+    .d-learning-stats { display: grid; grid-template-columns: repeat(3,1fr); margin: 0 16px 18px; padding: 14px 0; border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); text-align: center; }
+    .d-learning-stats strong { display: block; font-size: 18px; font-variant-numeric: tabular-nums; }
+    .d-learning-stats small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .d-binding-preview { display: flex; margin: 0 16px 22px; padding: 17px; border: 1px solid var(--border); border-radius: 15px; background: #f0ebe2; align-items: center; justify-content: space-between; gap: 14px; }
+    .d-binding-preview strong { display: block; font-size: 13px; }
+    .d-binding-preview p { margin: 4px 0 0; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .d-binding-preview .status-pill { flex-shrink: 0; }
+    .d-demo-note { margin: 0 20px 18px; color: var(--muted); font-size: 10px; line-height: 1.6; }
+    .d-account-danger { color: #b54a42 !important; }
+    .d-bind-hero { display: flex; margin: 0 16px 18px; padding: 22px; border-radius: 20px; background: #2f2118; color: #fff9ed; align-items: center; justify-content: space-between; gap: 18px; box-shadow: 0 16px 36px rgba(47,33,24,.13); }
+    .d-bind-hero h2 { margin: 0 0 6px; font-size: 23px; }
+    .d-bind-hero p { margin: 0; color: #d8cabe; font-size: 11px; line-height: 1.65; }
+    .d-bind-hero .primary-button { flex-shrink: 0; border-color: #f1bd5c; background: #f1bd5c; color: #2f2118; padding: 0 14px; }
+    .d-bind-tabs { display: grid; grid-template-columns: repeat(4,1fr); gap: 4px; margin: 0 16px 18px; padding: 5px; border: 1px solid var(--border); border-radius: 14px; background: #f0ebe2; }
+    .d-bind-tabs button { min-height: 42px; padding: 4px 2px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font-size: 11px; font-weight: 800; }
+    .d-bind-tabs button.active { background: var(--text); color: #fffaf2; }
+    .d-trainee-list,
+    .d-reward-list { margin: 0 16px 22px; padding: 4px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-trainee-row,
+    .d-reward-row { display: grid; grid-template-columns: 38px minmax(0,1fr) auto; gap: 11px; padding: 14px 0; border-bottom: 1px solid var(--border); align-items: center; }
+    .d-trainee-row:last-child,
+    .d-reward-row:last-child { border-bottom: 0; }
+    .d-trainee-avatar { display: grid; width: 38px; height: 38px; border-radius: 12px; background: #f9e8bd; color: #64300f; place-items: center; font-size: 13px; font-weight: 800; }
+    .d-trainee-copy strong,
+    .d-reward-row strong { display: block; font-size: 13px; }
+    .d-trainee-copy small,
+    .d-reward-row small { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; line-height: 1.5; }
+    .d-trainee-week { color: var(--primary); font-size: 11px; font-weight: 800; white-space: nowrap; }
+    .d-reward-amount { color: #20543d; font-size: 13px; font-weight: 800; white-space: nowrap; }
+    .d-module-form { margin: 0 16px 20px; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-module-form h3 { margin: 0 0 4px; font-size: 18px; }
+    .d-module-form > p { margin: 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
+    .d-module-form .primary-button { width: 100%; margin-top: 8px; }
+    .d-rule-list { margin: 0 16px 22px; padding: 4px 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+    .d-rule-list details { border-bottom: 1px solid var(--border); }
+    .d-rule-list details:last-child { border-bottom: 0; }
+    .d-rule-list summary { padding: 15px 0; color: var(--text); cursor: pointer; font-size: 13px; font-weight: 800; }
+    .d-rule-list details p { margin: 0 0 15px; color: var(--muted); font-size: 12px; line-height: 1.75; }
+    .d-formal-hero { position: relative; display: grid; grid-template-columns: 1fr 110px; min-height: 260px; margin: 0 16px 20px; padding: 25px 21px; overflow: hidden; border-radius: 22px; background: #2f2118; color: #fff9ed; align-items: center; box-shadow: 0 20px 45px rgba(47,33,24,.14); }
+    .d-formal-hero-copy { position: relative; z-index: 2; }
+    .d-formal-kicker { display: block; margin-bottom: 16px; color: #edc77d; font-size: 11px; font-weight: 700; }
+    .d-formal-hero h2 { margin: 0 0 10px; font-size: 23px; line-height: 1.35; }
+    .d-formal-hero h2 strong { color: #f0bd5b; font-size: 1.2em; }
+    .d-formal-hero p { margin: 0 0 18px; color: #d8cabe; font-size: 11px; line-height: 1.7; }
+    .d-formal-hero .primary-button { border-color: #f1bd5c; background: #f1bd5c; color: #2f2118; padding: 9px 13px; font-size: 12px; }
+    .d-formal-quota { position: relative; z-index: 2; display: grid; justify-items: center; gap: 10px; }
+    .d-formal-ring { display: grid; position: relative; width: 98px; height: 98px; border-radius: 50%; background: conic-gradient(#efbc5d 0 60%,rgba(255,255,255,.12) 60% 100%); place-items: center; transform: rotate(-90deg); }
+    .d-formal-ring::before { content: ''; position: absolute; width: 78px; height: 78px; border-radius: 50%; background: #2f2118; }
+    .d-formal-ring > div { position: relative; z-index: 1; display: grid; justify-items: center; transform: rotate(90deg); }
+    .d-formal-ring strong { font-size: 32px; line-height: 1; }
+    .d-formal-ring span { margin-top: 5px; color: #d8cabe; font-size: 8px; }
+    .d-formal-quota > span { color: #efcf95; font-size: 10px; text-align: center; }
+    .d-formal-metrics { display: grid; grid-template-columns: repeat(3,1fr); margin: 0 16px 28px; padding: 15px 0; border-bottom: 1px solid var(--border); }
+    .d-formal-metrics > div { display: grid; justify-items: center; gap: 5px; padding: 0 5px; border-right: 1px solid var(--border); text-align: center; }
+    .d-formal-metrics > div:last-child { border-right: 0; }
+    .d-formal-metric-icon { display: grid; width: 34px; height: 34px; border-radius: 11px; background: #f9e8bd; color: #64300f; place-items: center; font-size: 13px; font-weight: 800; }
+    .d-formal-metrics p { margin: 0; color: var(--muted); font-size: 10px; }
+    .d-formal-metrics small { display: none; }
+    .d-formal-metrics strong { margin: 0; font-size: 19px; }
+    .d-formal-section-head { display: flex; margin: 0 20px 14px; align-items: flex-start; flex-direction: column; gap: 12px; }
+    .d-formal-section-head h2 { margin: 0; font-size: 21px; }
+    .d-formal-section-head p { margin: 4px 0 0; color: var(--muted); font-size: 11px; }
+    .d-formal-search { display: flex; width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface); align-items: center; gap: 8px; }
+    .d-formal-search span { display: grid; width: 16px; height: 16px; flex: 0 0 16px; color: var(--muted); place-items: center; }
+    .d-formal-search span svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+    .d-formal-search input { width: 100%; min-height: 28px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: 12px; }
+    .d-formal-trainees { display: grid; margin: 0 16px 22px; gap: 12px; }
+    .d-formal-card { position: relative; padding: 18px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); text-align: left; transition: transform .2s,box-shadow .2s,border-color .2s; }
+    .d-formal-card:hover { transform: translateY(-3px); border-color: #d3bd9d; box-shadow: 0 14px 30px rgba(60,42,26,.08); }
+    .d-formal-card-top { display: flex; align-items: center; gap: 11px; }
+    .d-formal-card-top .d-trainee-avatar { width: 45px; height: 45px; flex-shrink: 0; border-radius: 15px; font-size: 16px; }
+    .d-formal-name { min-width: 0; flex: 1; }
+    .d-formal-name strong { display: block; font-size: 15px; }
+    .d-formal-name span { display: block; margin-top: 3px; color: var(--muted); font-size: 10px; }
+    .d-formal-arrow { color: var(--muted); font-size: 17px; }
+    .d-formal-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0; }
+    .d-formal-tag { padding: 3px 7px; border-radius: 7px; background: #f1e7d8; color: #64300f; font-size: 10px; font-weight: 700; }
+    .d-formal-tag.green { background: #e0eee5; color: #20543d; }
+    .d-formal-tag.purple { background: #eae4f1; color: #5e487c; }
+    .d-cycle-head { display: flex; margin-bottom: 7px; align-items: center; justify-content: space-between; color: var(--muted); font-size: 10px; }
+    .d-cycle-head strong { color: var(--text); font-size: 11px; }
+    .d-cycle-track { height: 5px; overflow: hidden; border-radius: 5px; background: var(--track); }
+    .d-cycle-track i { display: block; height: 100%; border-radius: inherit; background: #e8a93c; }
+    .d-cycle-foot { display: flex; margin-top: 8px; justify-content: space-between; color: var(--muted); font-size: 9px; }
+    .d-formal-empty { margin: 0 16px 22px; padding: 28px 18px; border: 1px dashed var(--border); border-radius: 16px; color: var(--muted); text-align: center; font-size: 12px; }
+    @media (min-width: 600px) {
+      .d-formal-hero { grid-template-columns: 1fr 150px; min-height: 292px; padding: 32px; border-radius: 26px; }
+      .d-formal-metrics small { display: block; margin-top: 2px; color: var(--muted); font-size: 9px; }
+      .d-formal-section-head { align-items: center; flex-direction: row; justify-content: space-between; }
+      .d-formal-search { width: 190px; }
+    }
+    .login-preview-link { width: 100%; min-height: 40px; margin-top: 10px; border: 1px solid #d9d7de; border-radius: 11px; background: #fff; color: #3d3942; font-size: 12px; font-weight: 800; }
+    .d-login-page { min-height: 100vh; padding-bottom: 30px; background: linear-gradient(165deg,#f9e8bd 0,#f6f3ed 42%,#fffdf9 100%); color: var(--text); }
+    .d-login-top { display: flex; padding: 16px 18px 6px; align-items: center; justify-content: space-between; }
+    .d-login-back { min-height: 44px; padding: 0 12px; border: 1px solid var(--border); border-radius: 12px; background: rgba(255,253,249,.72); color: var(--primary); font-size: 12px; font-weight: 800; }
+    .d-login-hero { padding: 20px 22px 22px; }
+    .d-login-hero h1 { margin: 0 0 12px; font-size: 29px; line-height: 1.35; letter-spacing: -.03em; }
+    .d-login-hero p { margin: 0; color: var(--muted); font-size: 13px; line-height: 1.75; }
+    .d-login-card { margin: 0 16px; padding: 22px; border: 1px solid var(--border); border-radius: 20px; background: rgba(255,253,249,.94); box-shadow: 0 18px 42px rgba(60,42,26,.1); }
+    .d-login-card h2 { margin: 0 0 4px; font-size: 22px; }
+    .d-login-card > p { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+    .d-login-card .primary-button { width: 100%; margin-top: 10px; }
+    [data-login-field="password"] input { padding-right: 54px; }
+    .d-password-toggle { position: absolute; top: 6px; right: 5px; display: grid; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 10px; background: transparent; color: var(--muted); place-items: center; }
+    .d-password-toggle[aria-pressed="true"] { background: #f1e7d8; color: var(--primary); }
+    .d-password-toggle:hover { background: #f0ebe2; color: var(--primary); }
+    .d-password-toggle svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .d-login-note { margin: 16px 0 0; color: var(--muted); font-size: 11px; line-height: 1.7; text-align: center; }
+    @media (min-width: 600px) {
+      .device { min-height: calc(100vh - 120px); margin-bottom: 30px; border-radius: 26px; }
+      .app-main { min-height: calc(100vh - 120px); }
+      .bottom-nav { bottom: 30px; border-radius: 0 0 26px 26px; }
+    }
+    @media (max-width: 480px) {
+      body { background: var(--bg); }
+      .prototype-toolbar { margin: 8px auto; padding: 10px; border-radius: 12px; }
+      .prototype-toolbar h1, .prototype-toolbar p { display: none; }
+      .theme-switch button { font-size: 11px; }
+      .device { box-shadow: none; }
+    }
+    body.clean { background: var(--bg); }
+    body.clean .prototype-toolbar { display: none; }
+    body.clean .device { margin: 0 auto; border-radius: 0; box-shadow: none; }
+    body.clean .bottom-nav { bottom: 0; border-radius: 0; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body data-theme="d">
+  <div class="prototype-toolbar">
+    <h1>点点开黑 · 四页 UI 模板对比</h1>
+    <p>相同示例数据，仅预览布局与交互，不连接正式数据。</p>
+    <div class="theme-switch" aria-label="模板选择" style="grid-template-columns:repeat(2,1fr)">
+      <button type="button" data-theme="d" class="active">A+B · 融合优化</button>
+      <button type="button" data-theme="a">A · 轻刊物</button>
+      <button type="button" data-theme="b">B · 点单小程序</button>
+      <button type="button" data-theme="c">C · 现代学习台</button>
+    </div>
+    <button type="button" class="login-preview-link" data-page="login">查看登录页预览</button>
+  </div>
+  <div class="device">
+    <main id="app" class="app-main"></main>
+    <nav id="bottom-nav" class="bottom-nav" aria-label="主要页面"></nav>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+  <div id="d-modal" class="d-modal" aria-hidden="true">
+    <div class="d-modal-card" role="dialog" aria-modal="true" aria-labelledby="d-modal-title">
+      <button type="button" class="d-modal-close" data-action="close-modal" aria-label="关闭详情"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+      <div id="d-modal-content"></div>
+    </div>
+  </div>
+  <script>
+    const IMG = 'http://192.168.100.117:5000';
+    const state = { theme: 'd', page: 'home' };
+    const params = new URLSearchParams(location.search);
+    if (['a', 'b', 'c', 'd'].includes(params.get('theme'))) state.theme = params.get('theme');
+    if (['home', 'learn', 'exam', 'mine', 'login', 'binding'].includes(params.get('page'))) state.page = params.get('page');
+    if (state.page === 'login' || state.page === 'binding') state.theme = 'd';
+    if (params.get('clean') === '1') document.body.classList.add('clean');
+
+    const icons = {
+      home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5M9 21v-7h6v7"/>',
+      learn: '<path d="M2.5 4.5c3-2 6.5-2 9.5 0v15c-3-2-6.5-2-9.5 0z"/><path d="M21.5 4.5c-3-2-6.5-2-9.5 0v15c3-2 6.5-2 9.5 0z"/>',
+      exam: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 3V1m6 2V1M8 12l2 2 5-5M8 17h8"/>',
+      mine: '<circle cx="12" cy="8" r="4"/><path d="M4 21c.5-5 3.5-7 8-7s7.5 2 8 7"/>',
+      menu: '<path d="M4 6h16M4 12h16M4 18h16"/>',
+      arrow: '<path d="M5 12h14m-6-6 6 6-6 6"/>',
+      lock: '<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+      check: '<path d="m5 12 4 4L19 6"/>',
+      play: '<path d="m9 6 9 6-9 6z"/>',
+      medal: '<circle cx="12" cy="9" r="5"/><path d="m8 13-2 8 6-3 6 3-2-8"/>',
+      user: '<circle cx="12" cy="8" r="4"/><path d="M5 21c.5-5 3-7 7-7s6.5 2 7 7"/>',
+      settings: '<circle cx="12" cy="12" r="3"/><path d="M19 12a7 7 0 0 0-.1-1l2-1.5-2-3.4-2.4 1A7 7 0 0 0 15 6l-.3-2.6h-4L10 6a7 7 0 0 0-1.5 1l-2.4-1-2 3.4 2 1.5a7 7 0 0 0 0 2l-2 1.5 2 3.4 2.4-1A7 7 0 0 0 10 18l.3 2.6h4L15 18a7 7 0 0 0 1.5-1l2.4 1 2-3.4-2-1.5a7 7 0 0 0 .1-1z"/>',
+      logout: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/>',
+      clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+      book: '<path d="M4 3h12a4 4 0 0 1 4 4v14H7a3 3 0 0 1-3-3z"/><path d="M7 17h13M8 7h8M8 11h6"/>'
+    };
+    const icon = (name, cls = 'icon') => `<span class="${cls}" aria-hidden="true"><svg viewBox="0 0 24 24">${icons[name] || (name === 'binding' ? icons.lock : icons.arrow)}</svg></span>`;
+    const brand = () => `<div class="brand"><img src="${IMG}/logo.jpg" alt="点点开黑"><span>点点开黑</span></div>`;
+    const menu = () => `<button type="button" class="menu-button" data-action="menu" aria-label="系统说明"><svg viewBox="0 0 24 24">${icons.menu}</svg></button>`;
+    const courseRows = (start = 1, count = 5) => Array.from({ length: count }, (_, i) => {
+      const n = start + i;
+      const titles = ['姐妹团政策', '队长承接政策', '流水包规则', '姐妹团承接政策协同', '陪档任务姐姐操作手册'];
+      const done = n <= 3;
+      return `<div class="course-row"><span class="course-number">${done ? '✓' : String(n).padStart(2, '0')}</span><div class="course-copy"><b>${titles[n - 1] || '培训师进阶课程'}</b><small>${n % 2 ? '图文课' : '视频课'} · ${4 + n} 分钟 · ${done ? '已完成' : n === 4 ? '学习到 62%' : '未开始'}</small></div><button type="button" class="go" data-action="course" aria-label="打开${titles[n - 1]}">${n === 4 ? '▶' : '→'}</button></div>`;
+    }).join('');
+    const progress = (value = 60) => `<div class="progress-track" role="progressbar" aria-label="课程完成进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${value}"><i style="width:${value}%"></i></div>`;
+    const pageHead = (eyebrow, title, sub = '') => `<div class="eyebrow">${eyebrow}</div><h1>${title}</h1>${sub ? `<p class="muted">${sub}</p>` : ''}`;
+    const posters = [
+      { image: '/img/rule-protection.jpg', title: '保护期流水规则', sub: '两种礼物模式对照 · 点击查看完整规则' },
+      { image: '/img/rule-redline.jpg', title: '红线行为须知', sub: '认清高风险场景 · 保护自身权益' },
+      { image: '/img/banner-learn.jpg', title: '新人培训中心', sub: '课程、考试与成长进度一站查看' }
+    ];
+    const shares = [
+      { title: '新人第一周，陪伴更重要', author: '思思仙女', hall: '心动恋人', uid: '35838652', brief: '肯定做法，慢慢帮她建立自信心，不再害怕开口，学会松弛地维护关系。', body: '我带新人的时候，发现新人刚上麦很胆怯，不敢主动和老板搭话，也总担心自己留不住人，很容易自我否定。我就先陪着她在麦上感受氛围，帮她找准自己舒服的说话风格。遇到老板进场，我会悄悄提示切入点，引导她自然聊天，建立和老板的情感链接。每次她做好一点，我都会及时肯定，慢慢帮她建立自信心，不再害怕开口，学会松弛地维护关系，慢慢就能稳定出流水。' },
+      { title: '新人没有老板？师傅先把自己的借给她', author: '女主拽拽的日记', hall: '秘密日记', uid: '28032805', brief: '我把自己的老板带她认识、给她刷信心，有局第一时间推她，直到她找到自己的老板。', body: '我的新妹妹刚来点点，最需要的就是老板，以及如何跟老板相处。我带老板打游戏，也会带着她。我的老板给她刷了几个 52，间接增长她的自信心。我在主持会要求她陪档，有老板打游戏第一时间推荐她，甚至我挂厅帮她蹲老板。最后她自己找到了自己的老板，也能独立维护关系了。' },
+      { title: '不只教话术，更教她接住每一句话', author: '撕了个白思', hall: '心动恋人', uid: '35838652', brief: '私下聊天先建立师徒信任，档上陪她互怼接梗、及时圆场，默契起来了，流水也跟着起来了。', body: '带徒弟我不会只教话术。平时多私下聊天拉近距离，先打好师徒信任感。上档时配合她轻松互怼、有来有回，不刻意尬聊。徒弟一开始只会生硬问好，我教她抓住老板话里的小细节接梗，松弛一点。她没接住话，我及时帮她圆场兜底。慢慢地两个人配合越来越默契，厅里氛围变好了，流水也慢慢起来了。' }
+    ];
+    const formalTrainees = [
+      { nickname: '林小满', uid: '80001', hall: '心动恋人', level: '银牌', plus: 1, week: 3, tasks: 8, revenue: 1680, schedule: 4, boundAt: '2026-11-09', windowEnd: '2026-12-07' },
+      { nickname: '苏苏', uid: '80002', hall: '云端歌厅', level: '初级银牌', plus: 1, week: 2, tasks: 6, revenue: 1050, schedule: 3, boundAt: '2026-11-16', windowEnd: '2026-12-14' },
+      { nickname: '阿梨', uid: '80003', hall: '星河漫游', level: '金牌', plus: 3, week: 4, tasks: 9, revenue: 2360, schedule: 5, boundAt: '2026-11-02', windowEnd: '2026-11-30' }
+    ];
+    const posterCarousel = () => `<section class="d-poster" aria-label="平台规则海报轮播"><div class="d-poster-track">${posters.map((p, i) => `<button type="button" class="d-poster-slide" data-action="poster" data-index="${i}" aria-label="查看${p.title}完整海报"><img src="${IMG}${p.image}" alt="${p.title}"><span class="d-poster-caption"><strong>${p.title}</strong><small>${p.sub}</small></span></button>`).join('')}</div><span class="d-poster-count">1 / ${posters.length}</span><div class="d-poster-dots">${posters.map((p, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-poster-dot="${i}" aria-label="显示${p.title}" ${i === 0 ? 'aria-current="true"' : ''}></button>`).join('')}</div></section>`;
+    const shareCards = () => `<div class="d-paper-deck" data-paper-deck><div class="d-paper-stage" aria-label="小队长带教经验卡片，使用左右方向键切换">${shares.map((s, i) => `<article class="d-paper-sheet ${i === 0 ? 'is-active' : i === 1 ? 'is-next' : 'is-prev'}" data-paper-sheet="${i}" aria-hidden="${i === 0 ? 'false' : 'true'}"><div class="d-paper-top"><span class="d-paper-author">小队长 · ${s.author}</span><span class="d-paper-index">${String(i + 1).padStart(2, '0')}</span></div><h3>${s.title}</h3><p class="d-paper-brief">${s.brief}</p><button type="button" class="d-paper-expand" data-expand-share="${i}" aria-expanded="false" aria-controls="d-share-body-${i}" tabindex="${i === 0 ? '0' : '-1'}"><span class="d-paper-expand-label">展开经验</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="d-paper-body" id="d-share-body-${i}" aria-hidden="true"><div><p>${s.body}</p></div></div></article>`).join('')}</div><div class="d-paper-controls" aria-label="选择经验卡片">${shares.map((s, i) => `<button type="button" class="${i === 0 ? 'active' : ''}" data-paper-dot="${i}" aria-label="查看第${i + 1}张：${s.title}" ${i === 0 ? 'aria-current="true"' : ''}></button>`).join('')}</div><p class="d-paper-hint">圆点或左右滑动切换 · 点击展开完整经验</p></div>`;
+
+    const A = {
+      home: () => `
+        <div class="a-poster"><img src="${IMG}/img/rule-protection.jpg" alt="保护期流水规则"><button type="button" data-action="poster">查看完整规则</button></div>
+        <div class="a-brand-row">${brand()}${menu()}</div>
+        <section class="a-intro"><span class="template-tag muted">新人成长月刊 · NO.11</span><h1>今天，先学这一课。</h1><p>欢迎你，饺子。把每一课变成能上手的经验。</p></section>
+        <section class="a-next"><span class="eyebrow">接着上次 · 62%</span><h2>姐妹团承接政策协同</h2><p>第 4 课 · 视频 9 分钟，再学 4 分钟即可完成。</p><div class="a-next-bottom"><span class="status-pill">本期 3/5</span><button type="button" class="text-button" data-action="course">继续学习 →</button></div></section>
+        <section class="page-pad"><div class="section-head"><h2 class="section-title">学习与工作目录</h2><small>按你的节奏</small></div><div class="a-directory">
+          <button type="button" data-page="learn">${icon('learn')}<span><b>学习</b><small>姐妹团必修 3/5 · 继续第 4 课</small></span><span>→</span></button>
+          <button type="button" data-page="exam">${icon('exam')}<span><b>考试</b><small>完成剩余 2 课后解锁</small></span><span>→</span></button>
+          <button type="button" data-action="bind">${icon('lock')}<span><b>绑定</b><small>姐妹团资质激活后开放</small></span><span>→</span></button>
+        </div></section>`,
+      learn: () => `
+        <div class="a-brand-row">${brand()}${menu()}</div>
+        <section class="a-mag-cover"><img src="${IMG}/img/pkg-sister.jpg" alt="姐妹团课包"><div class="cover-copy"><span class="template-tag muted">2026 年 11 月 · 新人培训专题</span><h1>新人<br>成长月刊</h1><p>从平台规则到实际带教，把每一课变成能上手的经验。</p></div></section>
+        <div class="a-progress-band"><div><span class="eyebrow">本期必修进度</span><br><strong>3 / 5</strong></div><span class="status-pill">再完成 2 课解锁考试</span></div>
+        <section class="page-pad"><div class="section-head"><h2 class="section-title">课程目录</h2><small>姐妹团课包</small></div>${courseRows()}</section>`,
+      exam: () => `
+        <div class="a-brand-row">${brand()}${menu()}</div>
+        <section class="page-pad"><span class="eyebrow">学习成果检验</span><h1 style="margin:7px 0 24px;font-size:30px;font-weight:500">考试中心</h1>
+          <article class="a-exam-card"><img class="exam-art" src="${IMG}/img/pkg-sister.jpg" alt="姐妹团考试"><div class="exam-content"><span class="eyebrow">姐妹团课包 · 资格检验</span><h2>姐妹团课包考试</h2><p>60 分及格 · 一次机会 · 挂科冷却 1 天<br>完成剩余 2 门必修课后开放。</p><div class="a-exam-actions"><span class="status-pill">当前 3/5</span><button type="button" class="secondary-button" disabled>还差 2 门</button></div></div></article>
+          <article class="a-exam-card"><img class="exam-art" src="${IMG}/img/pkg-trainer.jpg" alt="培训师考试"><div class="exam-content"><span class="eyebrow">培训师课包 · 逐章检验</span><h2>培训师课包考试</h2><p>姐妹团资质已激活，可以开始学习培训师课包。第一章课程完成后开放考试。</p><div class="a-exam-actions"><span class="status-pill">第一章已解锁</span><button type="button" class="text-button" data-page="learn">去学习 →</button></div></div></article>
+        </section>`,
+      mine: () => `
+        <section class="a-profile"><div class="a-profile-title"><div><span class="eyebrow">个人档案</span><h1>我的成长记录</h1></div>${menu()}</div><div class="a-profile-user"><img src="${IMG}/logo.jpg" alt="头像"><div><b>饺子</b><span class="muted">UID: 34315471</span></div></div></section>
+        <section class="page-pad"><div class="section-head"><h2 class="section-title">我的资质进度</h2><small>2 个课包</small></div>
+          <div class="a-qual"><div class="a-qual-head"><b>姐妹团课包</b><span class="status-pill">审核中</span></div><div class="a-steps"><div class="a-step done"><i>✓</i>课程 5/5</div><div class="a-step done"><i>✓</i>考试 86 分</div><div class="a-step done"><i>3</i>申请审核</div><div class="a-step"><i>4</i>激活</div></div></div>
+          <div class="a-qual"><div class="a-qual-head"><b>培训师课包</b><span class="status-pill">已解锁</span></div><div class="a-steps"><div class="a-step done"><i>1</i>课程 3/5</div><div class="a-step"><i>2</i>章节考试</div><div class="a-step"><i>3</i>申请</div><div class="a-step"><i>4</i>激活</div></div></div>
+        </section>
+        <section class="page-pad"><div class="section-head"><h2 class="section-title">最近成绩</h2><small>点击查看明细</small></div><div class="a-result"><div><b>姐妹团课包考试</b><br><small class="muted">2026-11-25 16:30</small></div><strong>86</strong></div><button type="button" class="secondary-button" style="width:100%;margin-top:16px" data-action="password">修改密码</button></section>`
+    };
+
+    const B = {
+      home: () => `
+        <div class="b-top">${brand()}${menu()}</div>
+        <section class="b-hero"><span class="eyebrow">早上好，饺子</span><h1>今天继续成长一点点</h1><p>你的下一课已经准备好了</p></section>
+        <section class="b-task-card"><div class="task-top"><span class="status-pill">接着上次学</span><span class="muted">62%</span></div><h2>姐妹团承接政策协同</h2><p>第 4 课 · 视频 9 分钟<br>再学 4 分钟，就完成这一课</p>${progress(62)}<button type="button" class="primary-button" data-action="course">继续学习</button></section>
+        <div class="b-quick"><button type="button" data-page="learn">${icon('book')}全部课程</button><button type="button" data-page="exam">${icon('exam')}我的考试</button><button type="button" data-action="bind">${icon('lock')}绑定关系</button><button type="button" data-page="mine">${icon('medal')}资质进度</button></div>
+        <section class="page-pad" style="padding-top:0"><div class="section-head"><h2 class="section-title">为你安排</h2><small>本周 3/5</small></div></section><div class="b-list-card">${courseRows(4, 2)}</div>`,
+      learn: () => `
+        <div class="b-top">${brand()}${menu()}</div>
+        <section class="page-pad b-learn-head"><span class="eyebrow">我的课包</span><h1>姐妹团成长课</h1><p class="muted">完成 5 门必修课，就能参加考试</p></section>
+        <div class="b-package-tabs"><button type="button" class="active">姐妹团 · 3/5</button><button type="button" data-action="package">培训师 · 已解锁</button></div>
+        <div class="b-learn-summary"><strong>课程目录</strong><span class="status-pill">还差 2 门</span></div>
+        <div class="b-list-card">${courseRows()}</div>
+        <div class="b-sticky-cta"><button type="button" class="primary-button" data-action="course">继续第 4 课 · 还剩 4 分钟</button></div>`,
+      exam: () => `
+        <div class="b-top">${brand()}${menu()}</div>
+        <section class="page-pad b-page-title"><span class="eyebrow">学习成果检验</span><h1>考试中心</h1><p class="muted">准备好之后再开始，无需着急</p></section>
+        <section class="b-readiness"><span class="big">3/5</span><span class="eyebrow" style="color:#ffd270">姐妹团考试准备度</span><h2>再完成 2 门课程</h2><p>当前必修进度 60%，全部完成后即可参加姐妹团资格检验。</p></section>
+        <div class="b-exam-list"><article class="b-exam-item"><span class="status-pill">未解锁</span><h3>姐妹团课包考试</h3><p>60 分及格 · 一次机会 · 冷却 1 天</p><button type="button" class="secondary-button" style="width:100%" disabled>还差 2 门必修</button></article><article class="b-exam-item"><span class="status-pill">第一章可学习</span><h3>培训师课包考试</h3><p>逐章学习、逐章检验，每章 60 分及格</p><button type="button" class="primary-button" data-page="learn">先完成第一章课程</button></article></div>`,
+      mine: () => `
+        <div class="b-top">${brand()}${menu()}</div>
+        <section class="b-profile-card"><div class="b-profile-user"><img src="${IMG}/logo.jpg" alt="头像"><div><h1>饺子</h1><p>UID 34315471 · 新人成长中</p></div></div><div class="b-stats"><div><strong>3</strong><small>已完成课程</small></div><div><strong>1</strong><small>考试记录</small></div><div><strong>1</strong><small>资质申请</small></div></div></section>
+        <section class="page-pad" style="padding-top:0"><div class="section-head"><h2 class="section-title">我的服务</h2><small>成长与账号</small></div></section>
+        <div class="b-menu"><button type="button" data-action="qualification"><span>${icon('medal')}姐妹团资质</span><span class="status-pill">审核中</span></button><button type="button" data-action="qualification"><span>${icon('medal')}培训师资质</span><span>已解锁 ›</span></button><button type="button" data-action="result"><span>${icon('exam')}我的考试成绩</span><span>86 分 ›</span></button></div>
+        <div class="b-menu"><button type="button" data-action="password"><span>${icon('settings')}修改密码</span><span>›</span></button><button type="button" data-action="logout"><span>${icon('logout')}退出登录</span><span>›</span></button></div>`
+    };
+
+    const C = {
+      home: () => `
+        <header class="c-dark-head"><div class="c-head-row">${brand()}${menu()}</div><div class="c-greeting"><span class="eyebrow" style="color:#8fa0bb">个人成长台</span><h1>欢迎你，饺子</h1><p>本周保持节奏，再完成 2 门课程。</p></div></header>
+        <section class="c-overlap"><div class="c-goal"><div class="c-ring"></div><div><h2>本周学习目标</h2><p>已完成 3 门必修<br>连续学习 4 天</p></div></div></section>
+        <section class="c-next"><span class="status-pill">下一步</span><h2>姐妹团承接政策协同</h2><p>第 4 课 · 视频 9 分钟 · 已完成 62%</p>${progress(62)}<button type="button" class="primary-button" data-action="course">继续学习</button></section>
+        <div class="c-metrics"><button type="button" data-page="learn">${icon('book')}<b>课程</b><small>3/5 已完成</small></button><button type="button" data-page="exam">${icon('exam')}<b>考试</b><small>还差 2 门</small></button><button type="button" data-action="bind">${icon('lock')}<b>绑定</b><small>待激活</small></button></div>
+        <section class="c-section"><div class="section-head"><h2 class="section-title">最近学习</h2><button type="button" class="text-button" data-page="learn">全部</button></div><div class="c-panel"><div class="c-lesson"><img src="${IMG}/img/pkg-sister.jpg" alt="课程"><div class="lesson-copy"><h3>流水包规则</h3><p>昨天完成 · 图文 6 分钟</p></div>${icon('check')}</div><div class="c-lesson"><img src="${IMG}/img/pkg-sister.jpg" alt="课程"><div class="lesson-copy"><h3>姐妹团承接政策协同</h3><p>今天学习至 62%</p></div>${icon('play')}</div></div></section>`,
+      learn: () => `
+        <header class="c-learn-banner"><div class="c-head-row">${brand()}${menu()}</div><div style="margin-top:24px"><span class="eyebrow" style="color:#8fa0bb">姐妹团课包</span><h1>新人必修课程</h1><p>已完成 3/5 · 再完成 2 门解锁考试</p>${progress(60)}</div></header>
+        <div class="c-filter"><button type="button" class="active">全部课程 5</button><button type="button">待完成 2</button><button type="button">已完成 3</button></div>
+        <section class="c-section"><div class="c-panel"><div class="c-lesson"><img src="${IMG}/img/pkg-sister.jpg" alt="姐妹团政策"><div class="lesson-copy"><h3>01 · 姐妹团政策</h3><p>图文 5 分钟 · 已完成</p></div><span class="status-pill">已完成</span></div><div class="c-lesson"><img src="${IMG}/img/pkg-sister.jpg" alt="队长承接政策"><div class="lesson-copy"><h3>02 · 队长承接政策</h3><p>图文 6 分钟 · 已完成</p></div><span class="status-pill">已完成</span></div><div class="c-lesson"><img src="${IMG}/img/pkg-sister.jpg" alt="流水包规则"><div class="lesson-copy"><h3>03 · 流水包规则</h3><p>图文 7 分钟 · 已完成</p></div><span class="status-pill">已完成</span></div><div class="c-lesson"><img src="${IMG}/img/pkg-sister.jpg" alt="姐妹团承接政策协同"><div class="lesson-copy"><h3>04 · 姐妹团承接政策协同</h3><p>视频 9 分钟 · 已学 62%</p></div><button type="button" class="go" data-action="course" aria-label="继续学习">▶</button></div><div class="c-lesson"><img src="${IMG}/img/pkg-sister.jpg" alt="陪档任务操作手册"><div class="lesson-copy"><h3>05 · 陪档任务姐姐操作手册</h3><p>视频 11 分钟 · 未开始</p></div><button type="button" class="go" data-action="course" aria-label="开始学习">→</button></div></div></section>`,
+      exam: () => `
+        <header class="c-dark-head" style="padding-bottom:30px"><div class="c-head-row">${brand()}${menu()}</div><div class="c-greeting"><span class="eyebrow" style="color:#8fa0bb">学习成果检验</span><h1>考试中心</h1><p>查看解锁条件与考试记录</p></div></header>
+        <section class="c-ready"><span class="status-pill">当前进度 3/5</span><h2>还差 2 门，即可参加姐妹团考试</h2><p>建议先完成「姐妹团承接政策协同」，本课还剩 4 分钟。</p></section>
+        <article class="c-exam-panel"><span class="eyebrow">姐妹团课包</span><h2>姐妹团资格检验</h2><p>一次考试机会，挂科后冷却 1 天。</p><div class="c-exam-meta"><span>60 分及格</span><span>完成 5 门必修解锁</span></div><button type="button" class="secondary-button" disabled>完成剩余 2 门后开放</button></article>
+        <article class="c-exam-panel"><span class="eyebrow">培训师课包</span><h2>逐章学习与检验</h2><p>姐妹团资质已激活，培训师第一章已开放学习。</p><div class="c-chapter"><div><b>第一章 · 培训师入门与名额</b><small>课程 3/5 · 完成本章后考试</small></div><span class="status-pill">可学习</span></div><div class="c-chapter"><div><b>第二章 · 带教政策与薪资规则</b><small>通过上一章后开放</small></div>${icon('lock')}</div></article>`,
+      mine: () => `
+        <header class="c-profile-head"><div class="head-actions"><button type="button" class="menu-button" data-action="password" aria-label="修改密码">${icon('settings')}</button>${menu()}</div><div class="c-profile-user"><img src="${IMG}/logo.jpg" alt="头像"><div><h1>饺子</h1><p>UID 34315471 · 个人成长档案</p></div></div></header>
+        <div class="c-data-grid"><div><strong>3/5</strong><small>姐妹团必修</small></div><div><strong>86 分</strong><small>最近考试成绩</small></div><div><strong>4 天</strong><small>连续学习</small></div><div><strong>1 项</strong><small>资质审核中</small></div></div>
+        <section class="c-section"><div class="section-head"><h2 class="section-title">资质进度</h2><small>实时状态</small></div><div class="c-panel c-timeline"><div class="c-timeline-item"><b>姐妹团课程与考试已完成</b><small>考试成绩 86 分</small></div><div class="c-timeline-item"><b>资质申请已提交</b><small>2026-11-25 · 等待管理员审核</small></div><div class="c-timeline-item"><b>培训师课包已解锁</b><small>可以先开始第一章学习</small></div></div></section>
+        <section class="c-section"><button type="button" class="secondary-button" style="width:100%" data-action="result">查看全部考试记录</button></section>`
+    };
+
+    const D = {
+      home: () => `
+        <div class="d-top">${brand()}${menu()}</div>
+        ${posterCarousel()}
+        <section class="d-heading"><h1>下午好，饺子</h1><p>把每一课变成能上手的经验。</p></section>
+        <button type="button" class="d-resume" data-action="course"><span class="d-resume-index">04</span><span class="d-resume-copy"><strong>姐妹团承接政策协同</strong><small>视频课 · 还剩 4 分钟</small></span><span class="d-resume-value">62% · 继续 →</span><span class="d-resume-track"><i style="width:62%"></i></span></button>
+        <div class="section-head" style="margin:0 20px 14px"><h2 class="section-title">学习与工作目录</h2><small>按你的节奏</small></div>
+        <div class="d-directory"><button type="button" data-page="learn">${icon('learn')}<b>学习</b><small>必修 3/5</small></button><button type="button" data-page="exam">${icon('exam')}<b>考试</b><small>还差 2 门</small></button><button type="button" data-page="binding">${icon('lock')}<b>绑定</b><small>名额 · 学员 · 奖励</small></button></div>
+        <section class="d-section"><div class="section-head"><h2 class="section-title">小队长带教经验</h2><small>左右滑动 · 点击阅读</small></div></section>${shareCards()}
+        <section class="d-section"><div class="section-head"><h2 class="section-title">本期课程</h2><button type="button" class="text-button" data-page="learn">全部课程</button></div><div class="d-panel">${courseRows(4,2)}</div></section>`,
+      learn: () => `
+        <div class="d-top">${brand()}${menu()}</div>
+        <section class="d-heading"><h1>我的学习课包</h1><p>完成必修课程，逐章解锁考试。</p></section>
+        <div class="d-package-tabs"><button type="button" class="active">姐妹团 · 3/5</button><button type="button" data-action="package">培训师 · 已解锁</button></div>
+        <section class="d-hero"><div class="d-hero-copy"><span class="eyebrow">姐妹团课包</span><h2>新人成长<br>必修课程</h2><p>从平台规则到实际承接，按自己的节奏完成。</p></div><img class="d-hero-art" src="${IMG}/img/pkg-sister.jpg" alt="姐妹团课包"></section>
+        <div class="d-progress"><strong>3<small> / 5</small></strong><span>本期必修进度 · 再完成 2 课解锁考试</span>${progress(60)}</div>
+        <section class="d-section"><div class="section-head"><h2 class="section-title">课程目录</h2><small>5 门课程</small></div><div class="d-panel">${courseRows()}</div></section>
+        <section class="d-feedback" aria-label="课程反馈"><div class="d-feedback-copy"><strong>觉得这一课有帮助吗？</strong><p>你的反馈会帮助课程继续改进。</p></div><div class="d-feedback-actions"><button type="button" class="d-like-button" data-like-value="1" aria-pressed="false" aria-label="为这一课点赞"><span class="d-like-icon" data-like-icon="1"></span><span data-like-count="1" aria-live="polite">127</span></button><button type="button" class="d-like-button d-dislike-icon" data-like-value="-1" aria-pressed="false" aria-label="为这一课点踩"><span class="d-like-icon" data-like-icon="-1"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3zM7 10l4-7a2 2 0 0 1 2 2v4h6.5a2 2 0 0 1 2 2.4l-1.5 7a2 2 0 0 1-2 1.6H7z"/></svg></span><span data-like-count="-1" aria-live="polite">2</span></button></div></section>`,
+      exam: () => `
+        <div class="d-top">${brand()}${menu()}</div>
+        <section class="d-heading"><h1>考试中心</h1><p>查看当前任务，按章节完成检验。</p></section>
+        <section class="d-exam-overview"><div class="d-exam-overview-head"><strong>姐妹团考试准备度</strong><span>3 / 5 门</span></div><p>再完成 2 门必修课即可考试 · 60 分及格 · 冷却 1 天</p>${progress(60)}<button type="button" class="primary-button" data-page="learn">先完成剩余课程</button></section>
+        <div class="d-exam-tabs" role="tablist" aria-label="考试中心栏目"><button type="button" class="active" role="tab" data-exam-tab="subjects" aria-selected="true">考试科目</button><button type="button" role="tab" data-exam-tab="review" aria-selected="false">成绩复盘</button></div>
+        <section data-exam-panel="subjects" role="tabpanel"><div class="section-head" style="margin:0 20px 12px"><h2 class="section-title">培训师章节</h2><small>逐章学习，逐章检验</small></div><div class="d-chapter-track"><article class="d-chapter-step passed"><span class="d-chapter-marker">✓</span><div class="d-chapter-copy"><strong>第一章 · 培训师入门</strong><small>课程 5/5 · 本章考试 86 分</small></div><button type="button" class="secondary-button d-chapter-action" data-result-score="86">查看成绩</button></article><article class="d-chapter-step current"><span class="d-chapter-marker">02</span><div class="d-chapter-copy"><strong>第二章 · 带教政策与薪资</strong><small>课程 5/5 · 本章小考已解锁</small></div><button type="button" class="primary-button d-chapter-action" data-action="chapter-exam">开始考试</button></article><article class="d-chapter-step locked"><span class="d-chapter-marker">03</span><div class="d-chapter-copy"><strong>第三章 · 留存与毕业</strong><small>通过第二章后开放</small></div><button type="button" class="secondary-button d-chapter-action" disabled>未解锁</button></article></div></section>
+        <section data-exam-panel="review" role="tabpanel" hidden><div class="section-head" style="margin:0 20px 12px"><h2 class="section-title">最近成绩</h2><small>点击查看答题明细</small></div><div class="d-result-list"><button type="button" class="d-result-row" data-result-score="86"><span><strong>第一章 · 培训师入门</strong><small>2026-11-25 16:30 · 已通过</small></span><span class="d-result-score passed">86</span><span class="d-result-arrow">→</span></button><button type="button" class="d-result-row" data-result-score="58"><span><strong>姐妹团资格检验</strong><small>2026-11-22 10:15 · 未通过</small></span><span class="d-result-score failed">58</span><span class="d-result-arrow">→</span></button></div><div class="d-review-note">第二章需重点复习「名额计算」和「奖励窗口」。演示数据仅用于展示复盘交互。</div></section>
+        <p class="d-demo-note">考试状态与成绩均为演示数据，用于预览章节与复盘布局。</p>`,
+      mine: () => `
+        <div class="d-top">${brand()}${menu()}</div>
+        <section class="d-profile"><div class="d-profile-user"><img src="${IMG}/logo.jpg" alt="头像"><div><h1>饺子</h1><p>UID 34315471 · 新人成长中</p></div></div></section>
+        <section class="d-section"><div class="section-head"><h2 class="section-title">资质进度</h2><small>每一步都有明确下一步</small></div></section>
+        <div class="d-qualification-list"><article class="d-qualification-item"><div class="d-qualification-head"><strong>姐妹团资质</strong><button type="button" data-action="qualification">审核进度 →</button></div><div class="d-mini-steps"><span class="d-mini-step done"><i>✓</i>课程 5/5</span><span class="d-mini-step done"><i>✓</i>考试 86 分</span><span class="d-mini-step active"><i>3</i>申请审核</span><span class="d-mini-step"><i>4</i>激活</span></div></article><article class="d-qualification-item"><div class="d-qualification-head"><strong>培训师资质</strong><button type="button" data-page="learn">继续学习 →</button></div><div class="d-mini-steps"><span class="d-mini-step active"><i>1</i>章节课程</span><span class="d-mini-step"><i>2</i>逐章考试</span><span class="d-mini-step"><i>3</i>申请</span><span class="d-mini-step"><i>4</i>激活</span></div></article></div>
+        <section class="d-section"><div class="section-head"><h2 class="section-title">学习记录</h2><small>本周演示数据</small></div></section>
+        <div class="d-learning-stats"><div><strong>3 门</strong><small>完成课程</small></div><div><strong>42 分钟</strong><small>学习时长</small></div><div><strong>4 天</strong><small>连续学习</small></div></div>
+        <div class="d-result-list"><button type="button" class="d-result-row" data-result-score="86"><span><strong>第一章 · 培训师入门</strong><small>11-25 · 成绩 86 分</small></span><span class="d-result-score passed">及格</span><span class="d-result-arrow">→</span></button><button type="button" class="d-result-row" data-result-score="58"><span><strong>姐妹团资格检验</strong><small>11-22 · 成绩 58 分</small></span><span class="d-result-score failed">未及格</span><span class="d-result-arrow">→</span></button></div>
+        <section class="d-section"><div class="section-head"><h2 class="section-title">我的绑定</h2><small>资质激活后开放</small></div></section>
+        <div class="d-binding-preview"><div><strong>培训师带教与名额</strong><p>完成培训师资质后，在这里查看妹妹、名额与奖励。</p></div><span class="status-pill">未激活</span></div>
+        <section class="d-section"><div class="section-head"><h2 class="section-title">账号与服务</h2><small>规则、支持与账号安全</small></div></section>
+        <div class="d-menu"><button type="button" data-action="rules"><span>${icon('book')}平台规则与帮助</span><span>→</span></button><button type="button" data-action="contact"><span>${icon('user')}联系管理员</span><span>→</span></button><button type="button" data-action="password"><span>${icon('settings')}修改密码</span><span>→</span></button></div>
+        <div class="d-menu"><button type="button" class="d-account-danger" data-action="logout"><span>${icon('logout')}退出登录</span><span>→</span></button></div>
+        <p class="d-demo-note">学习统计、成绩与资质状态均为演示数据，仅用于页面布局预览。</p>`,
+      binding: () => `
+        <div class="d-top">${brand()}${menu()}</div>
+        <section class="d-heading"><h1>下午好，饺子</h1><p>把每一次陪伴，都变成新人看得见的成长。</p></section>
+        <div class="d-bind-tabs" role="tablist" aria-label="带教模块栏目"><button type="button" class="active" data-bind-tab="home" aria-selected="true">我的带教</button><button type="button" data-bind-tab="bind" aria-selected="false">新建绑定</button><button type="button" data-bind-tab="rewards" aria-selected="false">奖励记录</button><button type="button" data-bind-tab="rules" aria-selected="false">规则帮助</button></div>
+        <section data-bind-panel="home"><div class="d-formal-hero"><div class="d-formal-hero-copy"><span class="d-formal-kicker">本周带教概览</span><h2>正在陪伴 <strong>3</strong> 位妹妹成长</h2><p>基础名额 2 人，学员等级为你带来额外名额。名额每月按活跃等级重新计算。</p><button type="button" class="primary-button" data-bind-tab="bind">绑定新妹妹</button></div><div class="d-formal-quota"><div class="d-formal-ring"><div><strong>3</strong><span>/ 5 人已绑定</span></div></div><span>还可绑定 2 人</span></div></div>
+        <div class="d-formal-metrics"><div><span class="d-formal-metric-icon">名</span><p>名额构成<small>基础 2 + 额外 3</small></p><strong>5</strong></div><div><span class="d-formal-metric-icon">奖</span><p>进行中奖励<small>同一 UID 仅计算一次</small></p><strong>3</strong></div><div><span class="d-formal-metric-icon">礼</span><p>待确认奖励<small>本周一统计数据</small></p><strong>2 档</strong></div></div>
+        <div class="d-formal-section-head"><div><h2>我的妹妹</h2><p>点击卡片查看周数据、奖励周期或解散绑定</p></div><label class="d-formal-search"><span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></span><input id="d-trainee-search" type="search" placeholder="昵称或 UID" aria-label="搜索妹妹"></label></div>
+        <div class="d-formal-trainees"><button type="button" class="d-formal-card" data-trainee-card="林小满 80001" data-trainee-index="0"><div class="d-formal-card-top"><span class="d-trainee-avatar">林</span><span class="d-formal-name"><strong>林小满</strong><span>UID 80001 · 心动恋人</span></span><span class="d-formal-arrow">→</span></div><div class="d-formal-tags"><span class="d-formal-tag purple">银牌</span><span class="d-formal-tag">名额 +1</span><span class="d-formal-tag green">任务 8 次</span></div><div class="d-cycle-head"><span>唯一奖励周期</span><strong>第 3 / 4 周</strong></div><div class="d-cycle-track"><i style="width:75%"></i></div><div class="d-cycle-foot"><span>2026-11-09 绑定</span><span>2026-12-07 到期</span></div></button><button type="button" class="d-formal-card" data-trainee-card="苏苏 80002" data-trainee-index="1"><div class="d-formal-card-top"><span class="d-trainee-avatar">苏</span><span class="d-formal-name"><strong>苏苏</strong><span>UID 80002 · 云端歌厅</span></span><span class="d-formal-arrow">→</span></div><div class="d-formal-tags"><span class="d-formal-tag purple">初级银牌</span><span class="d-formal-tag">名额 +1</span><span class="d-formal-tag green">任务 6 次</span></div><div class="d-cycle-head"><span>唯一奖励周期</span><strong>第 2 / 4 周</strong></div><div class="d-cycle-track"><i style="width:50%"></i></div><div class="d-cycle-foot"><span>2026-11-16 绑定</span><span>2026-12-14 到期</span></div></button><button type="button" class="d-formal-card" data-trainee-card="阿梨 80003" data-trainee-index="2"><div class="d-formal-card-top"><span class="d-trainee-avatar">阿</span><span class="d-formal-name"><strong>阿梨</strong><span>UID 80003 · 星河漫游</span></span><span class="d-formal-arrow">→</span></div><div class="d-formal-tags"><span class="d-formal-tag purple">金牌</span><span class="d-formal-tag">名额 +3</span><span class="d-formal-tag green">任务 9 次</span></div><div class="d-cycle-head"><span>唯一奖励周期</span><strong>第 4 / 4 周</strong></div><div class="d-cycle-track"><i style="width:100%"></i></div><div class="d-cycle-foot"><span>2026-11-02 绑定</span><span>2026-11-30 到期</span></div></button></div><div class="d-formal-empty" id="d-trainee-empty" hidden>没有找到相关妹妹，请尝试其他昵称或 UID。</div></section>
+        <section data-bind-panel="bind" hidden><form class="d-module-form" id="d-module-bind-form" novalidate><h3>绑定新妹妹</h3><p>培训师固定为「饺子」，先查询资格，再确认绑定。</p><div class="d-float-field" data-module-field><input id="d-module-uid" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder=" " autocomplete="off" aria-describedby="d-module-uid-error"><label for="d-module-uid">妹妹 UID</label></div><p class="d-field-error" id="d-module-uid-error" role="alert"></p><button type="submit" class="primary-button">查询 UID</button><div id="d-module-bind-result" aria-live="polite"></div></form></section>
+        <section data-bind-panel="rewards" hidden><div class="section-head" style="margin:0 20px 12px"><h2 class="section-title">奖励记录</h2><small>培训师与妹妹各一份</small></div><div class="d-reward-list"><div class="d-reward-row"><span class="d-trainee-avatar">待</span><span><strong>林小满 · 周任务达标</strong><small>待管理员确认发放</small></span><span class="d-reward-amount">12.8 × 2</span></div><div class="d-reward-row"><span class="d-trainee-avatar">已</span><span><strong>苏苏 · 晋升初银</strong><small>2026-11-26 已发放</small></span><span class="d-reward-amount">12.8 × 2</span></div></div></section>
+        <section data-bind-panel="rules" hidden><div class="d-rule-list"><details open><summary>名额如何增加？</summary><p>通过培训师考试获得 2 个基础名额。初银、银牌、金牌各增加 1 个额外名额，总名额最多 5 人。</p></details><details><summary>奖励周期如何计算？</summary><p>从首次绑定次周周一开始，连续计算 4 周。解散、重绑或更换培训师都不会获得新的周期。</p></details><details><summary>哪些账号不能绑定？</summary><p>妹妹须在保护期内，精英队长不可绑定。系统同时检查已有绑定、姐妹团冲突与剩余名额。</p></details></div></section>
+        <p class="d-demo-note">绑定关系与奖励均为演示数据，不会操作真实账号。</p>`,
+      login: () => `
+        <section class="d-login-page"><div class="d-login-top">${brand()}<button type="button" class="d-login-back" data-page="home">返回首页</button></div><div class="d-login-hero"><h1>把每一位新人，<br>带成独当一面的王牌。</h1><p>听课、考试、资质与绑定，在一个清晰的工作台里完成。</p></div><form class="d-login-card" id="d-login-form" novalidate><h2>欢迎回来</h2><p>使用 UID 和密码进入培训师工作台</p><div class="d-float-field" data-login-field="uid"><input id="d-login-uid" name="uid" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder=" " autocomplete="username" data-autofocus aria-describedby="d-login-uid-error"><label for="d-login-uid">UID</label></div><p class="d-field-error" id="d-login-uid-error" role="alert"></p><div class="d-float-field" data-login-field="password"><input id="d-login-password" name="password" type="password" placeholder=" " autocomplete="current-password" aria-describedby="d-login-password-error"><label for="d-login-password">密码</label><button type="button" class="d-password-toggle" data-action="toggle-password" aria-label="显示密码" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.5"/></svg></button></div><p class="d-field-error" id="d-login-password-error" role="alert"></p><button type="submit" class="primary-button">进入系统（演示）</button><p class="d-login-note">演示规则：UID 为 5–12 位数字，密码至少 6 位<br>不会校验或保存真实账号信息</p></form></section>`
+    };
+
+    const renderers = { a: A, b: B, c: C, d: D };
+    const pageNames = { home: '首页', learn: '学习', exam: '考试', binding: '绑定', mine: '我的' };
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let posterTimer = null;
+    let posterIndex = 0;
+    let posterUserPaused = false;
+    let activeShare = 0;
+    let expandedShare = null;
+    let modalTrigger = null;
+    function render() {
+      closeModal(false);
+      clearInterval(posterTimer);
+      document.body.dataset.theme = state.theme;
+      document.querySelectorAll('[data-theme]').forEach(btn => {
+        if (btn.tagName === 'BUTTON') btn.classList.toggle('active', btn.dataset.theme === state.theme);
+      });
+      const app = document.getElementById('app');
+      app.innerHTML = renderers[state.theme][state.page]();
+      app.classList.remove('d-page-enter');
+      if (state.theme === 'd') {
+        void app.offsetWidth;
+        app.classList.add('d-page-enter');
+      }
+      const nav = document.getElementById('bottom-nav');
+      nav.style.display = state.page === 'login' ? 'none' : '';
+      const navPages = Object.entries(pageNames).filter(([key]) => state.theme === 'd' || key !== 'binding');
+      nav.style.setProperty('--nav-count', navPages.length);
+      nav.style.setProperty('--nav-index', navPages.findIndex(([key]) => key === state.page));
+      nav.innerHTML = '<span class="nav-slider" aria-hidden="true"></span>' + navPages.map(([key, label]) => `<button type="button" data-page="${key}" class="${state.page === key ? 'active' : ''}" aria-current="${state.page === key ? 'page' : 'false'}">${icon(key)}<span>${label}</span></button>`).join('');
+      window.scrollTo(0, 0);
+      initPoster();
+      initPaperDeck();
+      initLikeFeedback();
+      initLoginForm();
+      initBindingView();
+      if (params.get('scroll') === 'deck') {
+        requestAnimationFrame(() => document.querySelector('[data-paper-deck]')?.scrollIntoView({ block: 'center' }));
+      } else if (params.get('scroll') === 'feedback') {
+        requestAnimationFrame(() => document.querySelector('.d-feedback')?.scrollIntoView({ block: 'center' }));
+      }
+    }
+    function goPoster(index, userInitiated = false) {
+      const poster = document.querySelector('.d-poster');
+      if (!poster) return;
+      posterIndex = (index + posters.length) % posters.length;
+      poster.querySelector('.d-poster-track').style.transform = `translateX(-${posterIndex * 100}%)`;
+      poster.querySelector('.d-poster-count').textContent = `${posterIndex + 1} / ${posters.length}`;
+      poster.querySelectorAll('[data-poster-dot]').forEach((dot, i) => {
+        dot.classList.toggle('active', i === posterIndex);
+        if (i === posterIndex) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+      if (userInitiated) {
+        posterUserPaused = true;
+        clearInterval(posterTimer);
+      }
+    }
+    function startPoster() {
+      clearInterval(posterTimer);
+      if (posterUserPaused || reducedMotion.matches || !document.querySelector('.d-poster')) return;
+      posterTimer = setInterval(() => {
+        const poster = document.querySelector('.d-poster');
+        if (!poster || document.hidden) return;
+        const rect = poster.getBoundingClientRect();
+        if (rect.bottom < 0 || rect.top > innerHeight) return;
+        goPoster(posterIndex + 1);
+      }, 5000);
+    }
+    function initPoster() {
+      posterIndex = 0;
+      posterUserPaused = false;
+      const poster = document.querySelector('.d-poster');
+      if (!poster) return;
+      let touchX = null;
+      poster.addEventListener('mouseenter', () => clearInterval(posterTimer));
+      poster.addEventListener('mouseleave', startPoster);
+      poster.addEventListener('focusin', () => clearInterval(posterTimer));
+      poster.addEventListener('focusout', startPoster);
+      poster.addEventListener('touchstart', event => { touchX = event.touches[0].clientX; clearInterval(posterTimer); }, { passive: true });
+      poster.addEventListener('touchend', event => {
+        if (touchX !== null) {
+          const distance = event.changedTouches[0].clientX - touchX;
+          if (Math.abs(distance) > 40) goPoster(posterIndex + (distance < 0 ? 1 : -1), true);
+        }
+        touchX = null;
+        startPoster();
+      }, { passive: true });
+      poster.addEventListener('keydown', event => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault();
+          goPoster(posterIndex + (event.key === 'ArrowRight' ? 1 : -1), true);
+        }
+      });
+      startPoster();
+    }
+    let paperDrag = null;
+    let paperDragUnhook = () => {};
+    function settlePaperDrag() {
+      if (!paperDrag) return;
+      const element = paperDrag.element;
+      paperDrag = null;
+      paperDragUnhook();
+      paperDragUnhook = () => {};
+      element.classList.remove('is-dragging');
+      element.style.transition = '';
+      element.style.transform = '';
+    }
+    function resizePaperDeck(animateHeight) {
+      const stage = document.querySelector('.d-paper-stage');
+      const active = stage?.querySelector('.d-paper-sheet.is-active');
+      if (!stage || !active) return;
+      const targets = expandedShare === null
+        ? [...stage.querySelectorAll('.d-paper-sheet')]
+        : [active];
+      const height = Math.max(...targets.map(sheet => {
+        const clone = sheet.cloneNode(true);
+        clone.removeAttribute('id');
+        clone.querySelectorAll('[id]').forEach(element => element.removeAttribute('id'));
+        clone.querySelectorAll('*').forEach(element => { element.style.visibility = 'visible'; });
+        clone.style.cssText = 'position:absolute;inset:auto;width:100%;visibility:hidden;pointer-events:none;transition:none;transform:none;height:auto;';
+        stage.appendChild(clone);
+        const value = clone.scrollHeight;
+        clone.remove();
+        return value;
+      }));
+      stage.style.transition = animateHeight ? '' : 'none';
+      stage.style.height = `${height + 24}px`;
+    }
+    function updatePaperDeck(animateHeight = false) {
+      const deck = document.querySelector('[data-paper-deck]');
+      if (!deck) return;
+      const next = (activeShare + 1) % shares.length;
+      const previous = (activeShare + shares.length - 1) % shares.length;
+      deck.querySelectorAll('[data-paper-sheet]').forEach((sheet, i) => {
+        const active = i === activeShare;
+        const expanded = active && expandedShare === i;
+        sheet.classList.toggle('is-active', active);
+        sheet.classList.toggle('is-next', i === next);
+        sheet.classList.toggle('is-prev', i === previous);
+        sheet.classList.toggle('is-expanded', expanded);
+        sheet.setAttribute('aria-hidden', active ? 'false' : 'true');
+        const button = sheet.querySelector('[data-expand-share]');
+        button.tabIndex = active ? 0 : -1;
+        button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+        button.querySelector('.d-paper-expand-label').textContent = expanded ? '收起经验' : '展开经验';
+        sheet.querySelector('.d-paper-body').setAttribute('aria-hidden', expanded ? 'false' : 'true');
+      });
+      deck.querySelectorAll('[data-paper-dot]').forEach((dot, i) => {
+        dot.classList.toggle('active', i === activeShare);
+        if (i === activeShare) dot.setAttribute('aria-current', 'true');
+        else dot.removeAttribute('aria-current');
+      });
+      resizePaperDeck(animateHeight);
+    }
+    function goShare(index) {
+      settlePaperDrag();
+      activeShare = (index + shares.length) % shares.length;
+      expandedShare = null;
+      updatePaperDeck();
+    }
+    function toggleShare(index) {
+      if (index !== activeShare) return;
+      expandedShare = expandedShare === index ? null : index;
+      updatePaperDeck(true);
+    }
+    function initPaperDeck() {
+      settlePaperDrag();
+      activeShare = 0;
+      expandedShare = null;
+      const deck = document.querySelector('[data-paper-deck]');
+      if (!deck) return;
+      updatePaperDeck();
+      deck.addEventListener('pointerdown', event => {
+        const sheet = event.target.closest('.d-paper-sheet.is-active');
+        if (!sheet || event.button !== 0 || event.target.closest('button,a,input')) return;
+        paperDrag = {
+          element: sheet, pointerId: event.pointerId,
+          x: event.clientX, y: event.clientY, dx: 0, dy: 0,
+          startedAt: performance.now()
+        };
+        sheet.classList.add('is-dragging');
+        sheet.style.transition = 'none';
+        const move = moveEvent => {
+          if (!paperDrag || moveEvent.pointerId !== paperDrag.pointerId) return;
+          paperDrag.dx = moveEvent.clientX - paperDrag.x;
+          paperDrag.dy = moveEvent.clientY - paperDrag.y;
+          if (Math.abs(paperDrag.dx) > Math.abs(paperDrag.dy) && Math.abs(paperDrag.dx) > 5) {
+            moveEvent.preventDefault();
+          }
+          const x = 160 * Math.tanh(paperDrag.dx / 160);
+          const y = 120 * Math.tanh(paperDrag.dy / 120);
+          sheet.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${(x * 0.04).toFixed(2)}deg)`;
+        };
+        const up = upEvent => {
+          if (!paperDrag || upEvent.pointerId !== paperDrag.pointerId) return;
+          const distance = Math.hypot(paperDrag.dx, paperDrag.dy);
+          const horizontal = Math.abs(paperDrag.dx) > Math.abs(paperDrag.dy) * 1.2;
+          const quick = distance / Math.max(1, performance.now() - paperDrag.startedAt) > 0.6;
+          const swap = upEvent.type !== 'pointercancel'
+            && (distance < 6 || (horizontal && (Math.abs(paperDrag.dx) > 70 || (quick && distance > 24))));
+          const direction = paperDrag.dx < 0 ? 1 : -1;
+          settlePaperDrag();
+          if (swap) goShare(activeShare + direction);
+        };
+        window.addEventListener('pointermove', move, { passive: false });
+        window.addEventListener('pointerup', up);
+        window.addEventListener('pointercancel', up);
+        paperDragUnhook = () => {
+          window.removeEventListener('pointermove', move);
+          window.removeEventListener('pointerup', up);
+          window.removeEventListener('pointercancel', up);
+        };
+      });
+      deck.addEventListener('keydown', event => {
+        if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+          event.preventDefault();
+          goShare(activeShare + (event.key === 'ArrowRight' ? 1 : -1));
+        }
+      });
+    }
+    let feedbackState = { value: 0, likes: 127, dislikes: 2 };
+    const heartSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8z"/></svg>';
+    const thumbSvg = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10v11H4a1 1 0 0 1-1-1v-9a1 1 0 0 1 1-1h3zM7 10l4-7a2 2 0 0 1 2 2v4h6.5a2 2 0 0 1 2 2.4l-1.5 7a2 2 0 0 1-2 1.6H7z"/></svg>';
+    function rollingCount(element, previous, current) {
+      const before = String(previous);
+      const after = String(current);
+      const direction = current > previous ? 'up' : 'down';
+      element.innerHTML = [...after].map((char, i) => {
+        if (before[i] === char) return char;
+        return `<span class="d-digit-wheel" aria-hidden="true"><span class="d-digit-old ${direction}">${before[i] || ''}</span><span class="d-digit-new ${direction}">${char}</span></span>`;
+      }).join('');
+      setTimeout(() => element.querySelectorAll('.d-digit-old').forEach(old => old.remove()), 320);
+    }
+    function updateFeedback(previous, animate = false) {
+      const like = document.querySelector('[data-like-value="1"]');
+      const dislike = document.querySelector('[data-like-value="-1"]');
+      if (!like || !dislike) return;
+      const liked = feedbackState.value === 1;
+      const disliked = feedbackState.value === -1;
+      like.classList.toggle('is-liked', liked);
+      dislike.classList.toggle('is-disliked', disliked);
+      like.setAttribute('aria-pressed', liked ? 'true' : 'false');
+      dislike.setAttribute('aria-pressed', disliked ? 'true' : 'false');
+      like.setAttribute('aria-label', `${liked ? '取消点赞' : '为这一课点赞'}，当前${feedbackState.likes}个赞`);
+      dislike.setAttribute('aria-label', `${disliked ? '取消点踩' : '为这一课点踩'}，当前${feedbackState.dislikes}个踩`);
+      document.querySelector('[data-like-icon="1"]').innerHTML = heartSvg;
+      document.querySelector('[data-like-icon="-1"]').innerHTML = thumbSvg;
+      rollingCount(document.querySelector('[data-like-count="1"]'), previous.likes, feedbackState.likes);
+      rollingCount(document.querySelector('[data-like-count="-1"]'), previous.dislikes, feedbackState.dislikes);
+      if (animate && liked && !reducedMotion.matches) {
+        const icon = document.querySelector('[data-like-icon="1"]');
+        icon.querySelector('.d-like-burst')?.remove();
+        const burst = document.createElement('span');
+        burst.className = 'd-like-burst';
+        burst.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 6; i++) {
+          const particle = document.createElement('i');
+          const angle = i * Math.PI / 3;
+          particle.style.setProperty('--x', `${Math.cos(angle) * 36}px`);
+          particle.style.setProperty('--y', `${Math.sin(angle) * 36}px`);
+          burst.appendChild(particle);
+        }
+        icon.appendChild(burst);
+        setTimeout(() => burst.remove(), 520);
+      }
+    }
+    function changeFeedback(value) {
+      const previous = { ...feedbackState };
+      if (feedbackState.value === value) {
+        if (value === 1) feedbackState.likes--;
+        else feedbackState.dislikes--;
+        feedbackState.value = 0;
+      } else {
+        if (feedbackState.value === 1) feedbackState.likes--;
+        if (feedbackState.value === -1) feedbackState.dislikes--;
+        if (value === 1) feedbackState.likes++;
+        else feedbackState.dislikes++;
+        feedbackState.value = value;
+      }
+      updateFeedback(previous, true);
+    }
+    function initLikeFeedback() {
+      if (!document.querySelector('.d-feedback')) return;
+      feedbackState = { value: 0, likes: 127, dislikes: 2 };
+      updateFeedback({ likes: 127, dislikes: 2 });
+    }
+    function openModal(content) {
+      const modal = document.getElementById('d-modal');
+      modalTrigger = document.activeElement;
+      document.getElementById('d-modal-content').innerHTML = content;
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+      clearInterval(posterTimer);
+      setTimeout(() => {
+        if (modal.classList.contains('open')) {
+          const target = modal.querySelector('[data-autofocus]') || modal.querySelector('.d-modal-close');
+          target.focus();
+        }
+      }, 60);
+    }
+    function closeModal(restoreFocus = true) {
+      const modal = document.getElementById('d-modal');
+      if (!modal) return;
+      modal.classList.remove('open');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+      if (restoreFocus && modalTrigger && modalTrigger.isConnected) modalTrigger.focus();
+      modalTrigger = null;
+      if (restoreFocus) startPoster();
+    }
+    function filterTrainees() {
+      const query = document.getElementById('d-trainee-search')?.value.trim().toLowerCase() || '';
+      let visible = 0;
+      document.querySelectorAll('[data-trainee-card]').forEach(card => {
+        const matches = card.dataset.traineeCard.toLowerCase().includes(query);
+        card.hidden = !matches;
+        if (matches) visible++;
+      });
+      const empty = document.getElementById('d-trainee-empty');
+      if (empty) empty.hidden = visible > 0;
+    }
+    function openFormalTrainee(index) {
+      const trainee = formalTrainees[index];
+      if (!trainee) return;
+      openModal(`<span class="status-pill">演示学员</span><h2 id="d-modal-title">${trainee.nickname}</h2><p class="d-share-meta">UID ${trainee.uid} · ${trainee.hall} · ${trainee.level}</p><div class="d-formal-metrics"><div><p>本周任务</p><strong>${trainee.tasks} 次</strong></div><div><p>礼物流水</p><strong>${trainee.revenue}</strong></div><div><p>排档次数</p><strong>${trainee.schedule}</strong></div></div><div class="d-formal-tags"><span class="d-formal-tag purple">${trainee.level}</span><span class="d-formal-tag">名额 +${trainee.plus}</span><span class="d-formal-tag green">任务 ${trainee.tasks} 次</span></div><div class="d-cycle-head"><span>唯一奖励周期</span><strong>第 ${trainee.week} / 4 周</strong></div><div class="d-cycle-track"><i style="width:${trainee.week * 25}%"></i></div><div class="d-cycle-foot"><span>${trainee.boundAt} 绑定</span><span>${trainee.windowEnd} 到期</span></div><p class="d-bind-note">演示学员数据，不对应真实绑定关系</p>`);
+    }
+    function initBindingView() {
+      if (!document.querySelector('[data-bind-panel]')) return;
+      switchBindingTab('home');
+    }
+    function switchBindingTab(tab) {
+      document.querySelectorAll('[data-bind-tab]').forEach(button => {
+        const active = button.dataset.bindTab === tab;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-bind-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.bindPanel !== tab;
+      });
+      if (tab === 'bind') setTimeout(() => document.getElementById('d-module-uid')?.focus(), 80);
+    }
+    function validateModuleBinding(event) {
+      event.preventDefault();
+      const input = document.getElementById('d-module-uid');
+      const field = document.querySelector('[data-module-field]');
+      const error = document.getElementById('d-module-uid-error');
+      const result = document.getElementById('d-module-bind-result');
+      const uid = input.value.trim();
+      if (!/^\d{5,12}$/.test(uid)) {
+        field.classList.add('is-error');
+        input.setAttribute('aria-invalid', 'true');
+        error.textContent = '请输入 5–12 位数字 UID';
+        result.innerHTML = '';
+        input.focus();
+        return;
+      }
+      field.classList.remove('is-error');
+      input.removeAttribute('aria-invalid');
+      error.textContent = '';
+      result.innerHTML = `<div class="d-bind-result"><strong>林小满 · UID ${uid}</strong><span>心动恋人 · 保护期内 · 符合绑定条件</span><span>演示查询结果，不代表真实账号状态</span><div class="d-bind-actions"><button type="button" class="primary-button" data-action="module-bind-confirm">确认绑定（演示）</button></div></div>`;
+    }
+    function switchExamTab(tab) {
+      document.querySelectorAll('[data-exam-tab]').forEach(button => {
+        const active = button.dataset.examTab === tab;
+        button.classList.toggle('active', active);
+        button.setAttribute('aria-selected', active ? 'true' : 'false');
+      });
+      document.querySelectorAll('[data-exam-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.examPanel !== tab;
+      });
+    }
+    function openExamResult(score) {
+      const passed = Number(score) >= 60;
+      openModal(`<span class="status-pill">演示成绩</span><h2 id="d-modal-title">${passed ? '第一章 · 培训师入门' : '姐妹团资格检验'}</h2><p class="d-share-meta">${passed ? '2026-11-25 16:30' : '2026-11-22 10:15'} · ${passed ? '已通过' : '未通过'}</p><div class="d-exam-overview-head"><strong>本次成绩</strong><span class="d-result-score ${passed ? 'passed' : 'failed'}">${score} 分</span></div><div class="d-chapter-track"><article class="d-chapter-step passed"><span class="d-chapter-marker">✓</span><div class="d-chapter-copy"><strong>培训师基础名额</strong><small>回答正确 · 基础名额为 2 人</small></div></article><article class="d-chapter-step ${passed ? 'passed' : 'current'}"><span class="d-chapter-marker">${passed ? '✓' : '!'}</span><div class="d-chapter-copy"><strong>奖励周期与名额叠加</strong><small>${passed ? '回答正确 · 掌握良好' : '回答错误 · 建议复习奖励窗口与次月重置规则'}</small></div></article></div><p class="d-bind-note">演示答题明细，不对应真实考试记录</p>`);
+    }
+    function initLoginForm() {
+      if (!document.getElementById('d-login-form')) return;
+      setTimeout(() => document.getElementById('d-login-uid')?.focus(), 80);
+    }
+    function togglePassword() {
+      const input = document.getElementById('d-login-password');
+      const button = document.querySelector('[data-action="toggle-password"]');
+      if (!input || !button) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      button.setAttribute('aria-pressed', show ? 'true' : 'false');
+      button.setAttribute('aria-label', show ? '隐藏密码' : '显示密码');
+    }
+    function validateLogin(event) {
+      event.preventDefault();
+      const uid = document.getElementById('d-login-uid');
+      const password = document.getElementById('d-login-password');
+      const uidField = document.querySelector('[data-login-field="uid"]');
+      const passwordField = document.querySelector('[data-login-field="password"]');
+      const uidError = document.getElementById('d-login-uid-error');
+      const passwordError = document.getElementById('d-login-password-error');
+      uidField.classList.remove('is-error');
+      passwordField.classList.remove('is-error');
+      uid.removeAttribute('aria-invalid');
+      password.removeAttribute('aria-invalid');
+      uidError.textContent = '';
+      passwordError.textContent = '';
+      if (!/^\d{5,12}$/.test(uid.value.trim())) {
+        uidField.classList.add('is-error');
+        uid.setAttribute('aria-invalid', 'true');
+        uidError.textContent = '请输入 5–12 位数字 UID';
+        uid.focus();
+        return;
+      }
+      if (password.value.length < 6) {
+        passwordField.classList.add('is-error');
+        password.setAttribute('aria-invalid', 'true');
+        passwordError.textContent = '密码至少需要 6 位';
+        password.focus();
+        return;
+      }
+      state.page = 'home';
+      render();
+      setTimeout(() => toast('演示登录成功，已返回学习首页'), 60);
+    }
+    function openBindingPreview() {
+      openModal(`<h2 id="d-modal-title">绑定新妹妹</h2><p class="d-bind-intro">当前为培训师「饺子」。输入妹妹 UID，先查询资格，再确认绑定。</p><form id="d-bind-form" novalidate><div class="d-float-field" data-float-field><input id="d-bind-uid" name="uid" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="12" placeholder=" " autocomplete="off" data-autofocus aria-describedby="d-bind-error"><label for="d-bind-uid">妹妹 UID</label></div><p class="d-field-error" id="d-bind-error" role="alert"></p><div class="d-bind-actions"><button type="submit" class="primary-button">查询 UID</button></div><div id="d-bind-result" aria-live="polite"></div></form><p class="d-bind-note">演示预览，不会查询或绑定真实账号</p>`);
+    }
+    function validateBinding(event) {
+      event.preventDefault();
+      const input = document.getElementById('d-bind-uid');
+      const field = document.querySelector('[data-float-field]');
+      const error = document.getElementById('d-bind-error');
+      const result = document.getElementById('d-bind-result');
+      const uid = input.value.trim();
+      if (!/^\d{5,12}$/.test(uid)) {
+        field.classList.add('is-error');
+        input.setAttribute('aria-invalid', 'true');
+        error.textContent = '请输入 5–12 位数字 UID';
+        result.innerHTML = '';
+        input.focus();
+        return;
+      }
+      field.classList.remove('is-error');
+      input.removeAttribute('aria-invalid');
+      error.textContent = '';
+      result.innerHTML = `<div class="d-bind-result"><strong>林小满 · UID ${uid}</strong><span>心动恋人 · 保护期内 · 符合绑定条件</span><span>演示查询结果，不代表真实账号状态</span><div class="d-bind-actions"><button type="button" class="primary-button" data-action="bind-confirm">确认绑定（演示）</button></div></div>`;
+    }
+    function openPoster(index) {
+      const poster = posters[index];
+      if (!poster) return;
+      openModal(`<h2 id="d-modal-title">${poster.title}</h2><img class="d-modal-poster" src="${IMG}${poster.image}" alt="${poster.title}完整海报">`);
+    }
+    function openShare(index) {
+      const share = shares[index];
+      if (!share) return;
+      openModal(`<span class="status-pill">小队长带教经验</span><h2 id="d-modal-title">${share.title}</h2><p class="d-share-meta">${share.author} · ${share.hall} · UID ${share.uid}</p><p class="d-share-body">${share.body}</p>`);
+    }
+    function toast(message) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.classList.add('show');
+      clearTimeout(toast.timer);
+      toast.timer = setTimeout(() => el.classList.remove('show'), 1800);
+    }
+    document.addEventListener('click', event => {
+      const themeButton = event.target.closest('button[data-theme]');
+      const pageButton = event.target.closest('[data-page]');
+      const examTabButton = event.target.closest('[data-exam-tab]');
+      const bindTabButton = event.target.closest('[data-bind-tab]');
+      const resultButton = event.target.closest('[data-result-score]');
+      const formalTraineeButton = event.target.closest('[data-trainee-index]');
+      const posterDot = event.target.closest('[data-poster-dot]');
+      const paperDot = event.target.closest('[data-paper-dot]');
+      const expandButton = event.target.closest('[data-expand-share]');
+      const feedbackButton = event.target.closest('[data-like-value]');
+      const shareButton = event.target.closest('[data-share]');
+      const actionButton = event.target.closest('[data-action]');
+      if (themeButton) {
+        state.theme = themeButton.dataset.theme;
+        render();
+      } else if (pageButton) {
+        state.page = pageButton.dataset.page;
+        if (state.page === 'login' || state.page === 'binding') state.theme = 'd';
+        render();
+      } else if (bindTabButton) {
+        switchBindingTab(bindTabButton.dataset.bindTab);
+      } else if (examTabButton) {
+        switchExamTab(examTabButton.dataset.examTab);
+      } else if (resultButton) {
+        openExamResult(Number(resultButton.dataset.resultScore));
+      } else if (formalTraineeButton) {
+        openFormalTrainee(Number(formalTraineeButton.dataset.traineeIndex));
+      } else if (posterDot) {
+        goPoster(Number(posterDot.dataset.posterDot), true);
+      } else if (paperDot) {
+        goShare(Number(paperDot.dataset.paperDot));
+      } else if (expandButton) {
+        toggleShare(Number(expandButton.dataset.expandShare));
+      } else if (feedbackButton) {
+        changeFeedback(Number(feedbackButton.dataset.likeValue));
+      } else if (shareButton) {
+        openShare(Number(shareButton.dataset.share));
+      } else if (actionButton && actionButton.dataset.action === 'module-bind-confirm') {
+        toast('演示预览：资格核验完成，未执行真实绑定');
+      } else if (actionButton && actionButton.dataset.action === 'chapter-exam') {
+        toast('演示预览：即将开始第二章考试');
+      } else if (actionButton && actionButton.dataset.action === 'toggle-password') {
+        togglePassword();
+      } else if (actionButton && actionButton.dataset.action === 'bind') {
+        openBindingPreview();
+      } else if (actionButton && actionButton.dataset.action === 'bind-confirm') {
+        toast('演示预览：资格核验完成，未执行真实绑定');
+      } else if (actionButton && actionButton.dataset.action === 'poster') {
+        if (actionButton.dataset.index !== undefined) openPoster(Number(actionButton.dataset.index));
+        else toast('模板预览：正式版本将打开完整规则');
+      } else if (actionButton && actionButton.dataset.action === 'close-modal') {
+        closeModal();
+      } else if (actionButton) {
+        toast('模板预览：正式版本将打开对应功能');
+      }
+      if (event.target.id === 'd-modal') closeModal();
+    });
+    document.addEventListener('input', event => {
+      if (event.target.id === 'd-trainee-search') {
+        filterTrainees();
+        return;
+      }
+      if (event.target.id === 'd-module-uid') {
+        event.target.value = event.target.value.replace(/\D/g, '').slice(0, 12);
+        const field = document.querySelector('[data-module-field]');
+        field.classList.toggle('is-filled', event.target.value.length > 0);
+        field.classList.remove('is-error');
+        event.target.removeAttribute('aria-invalid');
+        document.getElementById('d-module-uid-error').textContent = '';
+        document.getElementById('d-module-bind-result').innerHTML = '';
+        return;
+      }
+      if (event.target.id === 'd-login-uid') {
+        event.target.value = event.target.value.replace(/\D/g, '').slice(0, 12);
+        const field = document.querySelector('[data-login-field="uid"]');
+        field.classList.toggle('is-filled', event.target.value.length > 0);
+        field.classList.remove('is-error');
+        event.target.removeAttribute('aria-invalid');
+        document.getElementById('d-login-uid-error').textContent = '';
+        return;
+      }
+      if (event.target.id === 'd-login-password') {
+        const field = document.querySelector('[data-login-field="password"]');
+        field.classList.toggle('is-filled', event.target.value.length > 0);
+        field.classList.remove('is-error');
+        event.target.removeAttribute('aria-invalid');
+        document.getElementById('d-login-password-error').textContent = '';
+        return;
+      }
+      if (event.target.id !== 'd-bind-uid') return;
+      event.target.value = event.target.value.replace(/\D/g, '').slice(0, 12);
+      document.querySelector('[data-float-field]').classList.toggle('is-filled', event.target.value.length > 0);
+      document.querySelector('[data-float-field]').classList.remove('is-error');
+      event.target.removeAttribute('aria-invalid');
+      document.getElementById('d-bind-error').textContent = '';
+      document.getElementById('d-bind-result').innerHTML = '';
+    });
+    document.addEventListener('submit', event => {
+      if (event.target.id === 'd-bind-form') validateBinding(event);
+      if (event.target.id === 'd-login-form') validateLogin(event);
+      if (event.target.id === 'd-module-bind-form') validateModuleBinding(event);
+    });
+    document.addEventListener('keydown', event => {
+      const modal = document.getElementById('d-modal');
+      if (event.key === 'Escape' && modal.classList.contains('open')) closeModal();
+      if (event.key === 'Tab' && modal.classList.contains('open')) {
+        const focusable = [...modal.querySelectorAll('button:not([disabled]),input:not([disabled]),a[href],[tabindex="0"]')]
+          .filter(element => element.offsetParent !== null);
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last?.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first?.focus();
+        }
+      }
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) clearInterval(posterTimer);
+      else startPoster();
+    });
+    render();
+  </script>
+</body>
+</html>
