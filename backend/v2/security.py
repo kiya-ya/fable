@@ -1,4 +1,5 @@
 import hmac
+import os
 import secrets
 import threading
 import time
@@ -182,6 +183,7 @@ def validate_csrf():
 
 
 def security_headers(response):
+    embedded = request.path == '/portal' and request.args.get('embedded') == '1'
     response.headers['X-Content-Type-Options'] = 'nosniff'
     response.headers['X-Frame-Options'] = 'DENY'
     response.headers['Referrer-Policy'] = 'same-origin'
@@ -191,10 +193,17 @@ def security_headers(response):
     if (request.path in {'/portal-candidate', '/login-candidate'}
             or (request.path == '/portal' and session.get('v2_portal'))
             or request.path.startswith('/v2/')):
+        frame_ancestors = "'none'"
+        if embedded:
+            frame_ancestors = os.environ.get(
+                'V2_EMBED_ORIGINS',
+                'http://192.168.100.117:5001 http://127.0.0.1:5001 http://localhost:5001'
+            )
+            response.headers.pop('X-Frame-Options', None)
         response.headers['Content-Security-Policy'] = (
             "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
             "font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
-            "frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+            f"frame-ancestors {frame_ancestors}; base-uri 'self'; form-action 'self'"
         )
         response.headers['Cache-Control'] = 'no-store'
     return response
