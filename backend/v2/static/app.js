@@ -146,6 +146,9 @@ function switchView(viewName) {
     ], { duration: 300, easing: 'cubic-bezier(.2,.75,.2,1)' });
   }
   window.scrollTo({ top: 0, behavior: 'auto' });
+  if (document.documentElement.classList.contains('embedded') && window.parent !== window) {
+    window.parent.postMessage({ type: 'trainer-view-change', view: viewName }, '*');
+  }
   progressTimers.push(setTimeout(finishPageProgress, 320));
 }
 
@@ -520,6 +523,8 @@ $('#rule-deck').addEventListener('keydown', (event) => {
 renderRuleDeck();
 
 renderAll();
+const requestedView = new URLSearchParams(window.location.search).get('view');
+if (viewOrder.includes(requestedView)) switchView(requestedView);
 requestAnimationFrame(updateNavSlider);
 startPageProgress();
 if (document.readyState === 'complete') finishPageProgress();
