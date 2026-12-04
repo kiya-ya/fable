@@ -68,7 +68,6 @@ h2 { letter-spacing: -.35px; }
 .side-user .icon-btn { margin-left: auto; }
 .icon-btn { display: inline-grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 12px; background: transparent; transition: background .2s; }
 .icon-btn:hover { background: var(--surface-soft); }
-.return-link { color: var(--brand); text-decoration: none; }
 .mobile-actions { display: flex; align-items: center; gap: 2px; }
 .mobile-header, .bottom-nav { display: none; }
 
