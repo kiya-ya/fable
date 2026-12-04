@@ -34,6 +34,10 @@ def check(name, cond, extra=''):
 
 check('正式 portal 已切换至2.0页面', portal_response.ok
       and '培训师工作台 2.0' in portal_response.text and '/v2/live.js' in portal_response.text)
+learning_response = requests.get(f'{B}/portal-v2', timeout=10)
+check('学习首页包含真实经验叠纸卡', learning_response.ok
+      and 'id="v2-paper-deck"' in learning_response.text
+      and 'function initV2PaperDeck()' in learning_response.text, learning_response.status_code)
 
 MONTH = datetime.now().strftime('%Y-%m')
 DB = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'stats.db')

@@ -487,7 +487,40 @@ body.v2-in .bnav-item.active svg { transform: translateY(-2px); stroke-width: 2.
 }
 @media (prefers-reduced-motion: reduce) {
   body.v2-in #bottom-nav .nav-slider { transition: none; }
+  .v2-paper-sheet,
+  .v2-paper-body,
+  .v2-paper-expand svg { transition: none !important; }
 }
+.v2-paper-section { margin: 26px 0 28px; }
+.v2-paper-deck { position: relative; }
+.v2-paper-stage { position: relative; min-height: 248px; margin: 0 5px; transition: height .36s cubic-bezier(.16,1,.3,1); }
+.v2-paper-sheet { position: absolute; inset: 0; padding: 22px; overflow: hidden; border: 1px solid #e4dcd0; border-radius: 19px; background: #fffdf9; color: #2f2118; box-shadow: 0 12px 28px rgba(60,42,26,.09); transform-origin: 50% 100%; transition: transform .38s cubic-bezier(.16,1,.3,1),opacity .28s,box-shadow .28s; }
+.v2-paper-sheet.is-active { z-index: 3; opacity: 1; transform: none; cursor: grab; touch-action: pan-y; }
+.v2-paper-sheet.is-dragging { cursor: grabbing; transition: none; }
+.v2-paper-sheet.is-next { z-index: 2; opacity: .82; transform: translate(-7px,9px) rotate(-2deg) scale(.985); }
+.v2-paper-sheet.is-prev { z-index: 1; opacity: .58; transform: translate(7px,16px) rotate(2deg) scale(.97); }
+.v2-paper-sheet:not(.is-active) > * { visibility: hidden; }
+.v2-paper-stage:hover .is-next,
+.v2-paper-stage:focus-within .is-next { transform: translate(-11px,15px) rotate(-3.5deg) scale(.985); }
+.v2-paper-stage:hover .is-prev,
+.v2-paper-stage:focus-within .is-prev { transform: translate(11px,25px) rotate(3.5deg) scale(.97); }
+.v2-paper-stage:focus-within .is-active { box-shadow: 0 16px 34px rgba(60,42,26,.13); }
+.v2-paper-top { display: flex; margin-bottom: 14px; align-items: center; justify-content: space-between; gap: 10px; }
+.v2-paper-author { color: #64300f; font-size: 11px; font-weight: 800; }
+.v2-paper-index { color: #64300f; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.v2-paper-sheet h3 { margin: 0 0 9px; font-size: 20px; line-height: 1.45; }
+.v2-paper-brief { margin: 0; color: #57493f; font-size: 12px; line-height: 1.75; }
+.v2-paper-expand { display: inline-flex; min-height: 44px; margin-top: 12px; padding: 0; border: 0; background: transparent; color: #64300f; align-items: center; gap: 7px; font-size: 12px; font-weight: 800; }
+.v2-paper-expand svg { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.8; transition: transform .28s; }
+.v2-paper-sheet.is-expanded .v2-paper-expand svg { transform: rotate(180deg); }
+.v2-paper-body { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .36s cubic-bezier(.16,1,.3,1),opacity .22s; }
+.v2-paper-body > div { overflow: hidden; }
+.v2-paper-body p { margin: 0; padding-top: 14px; border-top: 1px solid #e4dcd0; color: #4f4138; font-size: 13px; line-height: 1.85; }
+.v2-paper-sheet.is-expanded .v2-paper-body { grid-template-rows: 1fr; opacity: 1; }
+.v2-paper-controls { display: flex; min-height: 46px; padding-top: 14px; align-items: center; justify-content: center; gap: 1px; }
+.v2-paper-controls button { position: relative; width: 28px; height: 36px; padding: 0; border: 0; background: transparent; }
+.v2-paper-controls button::after { content: ''; position: absolute; top: 15px; left: 10px; width: 6px; height: 6px; border-radius: 99px; background: #b9aa99; transition: transform .2s,background .2s; }
+.v2-paper-controls button.active::after { background: #64300f; transform: scaleX(2.2); }
 </style>
 </head>
 <body>
@@ -596,6 +629,10 @@ body.v2-in .bnav-item.active svg { transform: translateY(-2px); stroke-width: 2.
     <div class="pkg-grid" id="v2-pkg-grid">
       <div class="card" style="text-align:center;color:rgba(91,42,6,.4);grid-column:1/-1">课程加载中…</div>
     </div>
+    <section class="v2-paper-section" aria-labelledby="v2-paper-title">
+      <div class="home-section-heading"><h2 id="v2-paper-title">小队长带教经验</h2><span>左右滑动 · 点击展开</span></div>
+      <div class="v2-paper-deck" id="v2-paper-deck"></div>
+    </section>
   </div>
 
   <!-- 我的 tab：个人档案封面 + 资质章节 + 成绩目录（折叠） -->
@@ -874,6 +911,7 @@ function enterApp(me) {
   document.body.classList.remove('v2-guest');  // 游客态与登录态互斥，摘掉游客类（否则导航隐藏/顶栏白字）
   document.body.classList.add('v2-in');
   $('#v2-welcome').textContent = `欢迎你，${me.nickname || myUid}`;
+  initV2PaperDeck();
   if (me.role === 'new') {
     $('#v2-open-guide').classList.remove('hidden');
   }
@@ -931,6 +969,134 @@ $('#v2-open-guide').addEventListener('click', () => $('#v2-guide-modal').classLi
     }
   }
 })();
+let v2PaperActive = 0;
+let v2PaperExpanded = null;
+let v2PaperDrag = null;
+let v2PaperUnhook = () => {};
+function v2PaperSettle() {
+  if (!v2PaperDrag) return;
+  const element = v2PaperDrag.element;
+  v2PaperDrag = null;
+  v2PaperUnhook();
+  v2PaperUnhook = () => {};
+  element.classList.remove('is-dragging');
+  element.style.transition = '';
+  element.style.transform = '';
+}
+function v2PaperResize(animateHeight) {
+  const stage = document.querySelector('.v2-paper-stage');
+  const active = stage?.querySelector('.v2-paper-sheet.is-active');
+  if (!stage || !active) return;
+  const targets = v2PaperExpanded === null ? [...stage.querySelectorAll('.v2-paper-sheet')] : [active];
+  const height = Math.max(...targets.map((sheet) => {
+    const clone = sheet.cloneNode(true);
+    clone.removeAttribute('id');
+    clone.querySelectorAll('[id]').forEach((element) => element.removeAttribute('id'));
+    clone.querySelectorAll('*').forEach((element) => { element.style.visibility = 'visible'; });
+    clone.style.cssText = 'position:absolute;inset:auto;width:100%;visibility:hidden;pointer-events:none;transition:none;transform:none;height:auto;';
+    stage.appendChild(clone);
+    const value = clone.scrollHeight;
+    clone.remove();
+    return value;
+  }));
+  stage.style.transition = animateHeight ? '' : 'none';
+  stage.style.height = `${height + 24}px`;
+}
+function v2PaperUpdate(animateHeight = false) {
+  const next = (v2PaperActive + 1) % PORTAL_SHARES.length;
+  const previous = (v2PaperActive + PORTAL_SHARES.length - 1) % PORTAL_SHARES.length;
+  document.querySelectorAll('.v2-paper-sheet').forEach((sheet, index) => {
+    const active = index === v2PaperActive;
+    const expanded = active && v2PaperExpanded === index;
+    sheet.classList.toggle('is-active', active);
+    sheet.classList.toggle('is-next', index === next);
+    sheet.classList.toggle('is-prev', index === previous);
+    sheet.classList.toggle('is-expanded', expanded);
+    sheet.setAttribute('aria-hidden', active ? 'false' : 'true');
+    const button = sheet.querySelector('[data-v2-expand]');
+    button.tabIndex = active ? 0 : -1;
+    button.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+    button.querySelector('.v2-paper-expand-label').textContent = expanded ? '收起经验' : '展开经验';
+    sheet.querySelector('.v2-paper-body').setAttribute('aria-hidden', expanded ? 'false' : 'true');
+  });
+  document.querySelectorAll('[data-v2-paper-dot]').forEach((dot, index) => {
+    dot.classList.toggle('active', index === v2PaperActive);
+    if (index === v2PaperActive) dot.setAttribute('aria-current', 'true');
+    else dot.removeAttribute('aria-current');
+  });
+  v2PaperResize(animateHeight);
+}
+function v2PaperGo(index) {
+  v2PaperSettle();
+  v2PaperActive = (index + PORTAL_SHARES.length) % PORTAL_SHARES.length;
+  v2PaperExpanded = null;
+  v2PaperUpdate();
+}
+function v2PaperToggle(index) {
+  if (index !== v2PaperActive) return;
+  v2PaperExpanded = v2PaperExpanded === index ? null : index;
+  v2PaperUpdate(true);
+}
+function initV2PaperDeck() {
+  const root = $('#v2-paper-deck');
+  if (!root || typeof PORTAL_SHARES === 'undefined' || !PORTAL_SHARES.length) return;
+  if (root.dataset.events) {
+    v2PaperUpdate();
+    return;
+  }
+  if (!root.dataset.ready) {
+    root.innerHTML = `<div class="v2-paper-stage" role="region" aria-label="小队长带教经验，使用左右方向键切换">${PORTAL_SHARES.map((share, index) => `<article class="v2-paper-sheet ${index === 0 ? 'is-active' : index === 1 ? 'is-next' : 'is-prev'}" aria-hidden="${index === 0 ? 'false' : 'true'}"><div class="v2-paper-top"><span class="v2-paper-author">小队长 · ${esc(share.author)}</span><span class="v2-paper-index">${String(index + 1).padStart(2, '0')}</span></div><h3>${esc(share.title)}</h3><p class="v2-paper-brief">${esc(share.brief)}</p><button type="button" class="v2-paper-expand" data-v2-expand="${index}" aria-expanded="false" aria-controls="v2-paper-body-${index}" tabindex="${index === 0 ? '0' : '-1'}"><span class="v2-paper-expand-label">展开经验</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button><div class="v2-paper-body" id="v2-paper-body-${index}" aria-hidden="true"><div><p>${esc(share.body)}</p></div></div></article>`).join('')}</div><div class="v2-paper-controls" aria-label="选择经验卡片">${PORTAL_SHARES.map((share, index) => `<button type="button" class="${index === 0 ? 'active' : ''}" data-v2-paper-dot="${index}" aria-label="查看第${index + 1}张：${esc(share.title)}" ${index === 0 ? 'aria-current="true"' : ''}></button>`).join('')}</div>`;
+    root.dataset.ready = 'true';
+  }
+  root.addEventListener('click', (event) => {
+    const dot = event.target.closest('[data-v2-paper-dot]');
+    const expand = event.target.closest('[data-v2-expand]');
+    if (dot) v2PaperGo(Number(dot.dataset.v2PaperDot));
+    else if (expand) v2PaperToggle(Number(expand.dataset.v2Expand));
+  });
+  root.addEventListener('pointerdown', (event) => {
+    const sheet = event.target.closest('.v2-paper-sheet.is-active');
+    if (!sheet || event.button !== 0 || event.target.closest('button,a,input')) return;
+    v2PaperDrag = { element: sheet, pointerId: event.pointerId, x: event.clientX, y: event.clientY, dx: 0, dy: 0, startedAt: performance.now() };
+    sheet.classList.add('is-dragging');
+    sheet.style.transition = 'none';
+    const move = (moveEvent) => {
+      if (!v2PaperDrag || moveEvent.pointerId !== v2PaperDrag.pointerId) return;
+      v2PaperDrag.dx = moveEvent.clientX - v2PaperDrag.x;
+      v2PaperDrag.dy = moveEvent.clientY - v2PaperDrag.y;
+      if (Math.abs(v2PaperDrag.dx) > Math.abs(v2PaperDrag.dy) && Math.abs(v2PaperDrag.dx) > 5) moveEvent.preventDefault();
+      const x = 160 * Math.tanh(v2PaperDrag.dx / 160);
+      const y = 120 * Math.tanh(v2PaperDrag.dy / 120);
+      sheet.style.transform = `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0) rotate(${(x * .04).toFixed(2)}deg)`;
+    };
+    const up = (upEvent) => {
+      if (!v2PaperDrag || upEvent.pointerId !== v2PaperDrag.pointerId) return;
+      const distance = Math.hypot(v2PaperDrag.dx, v2PaperDrag.dy);
+      const horizontal = Math.abs(v2PaperDrag.dx) > Math.abs(v2PaperDrag.dy) * 1.2;
+      const quick = distance / Math.max(1, performance.now() - v2PaperDrag.startedAt) > .6;
+      const swap = upEvent.type !== 'pointercancel' && (distance < 6 || (horizontal && (Math.abs(v2PaperDrag.dx) > 70 || (quick && distance > 24))));
+      const direction = v2PaperDrag.dx < 0 ? 1 : -1;
+      v2PaperSettle();
+      if (swap) v2PaperGo(v2PaperActive + direction);
+    };
+    window.addEventListener('pointermove', move, { passive: false });
+    window.addEventListener('pointerup', up);
+    window.addEventListener('pointercancel', up);
+    v2PaperUnhook = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      window.removeEventListener('pointercancel', up);
+    };
+  });
+  root.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowRight' || event.key === 'ArrowLeft') {
+      event.preventDefault();
+      v2PaperGo(v2PaperActive + (event.key === 'ArrowRight' ? 1 : -1));
+    }
+  });
+  root.dataset.events = 'true';
+  v2PaperUpdate();
+}
 $('#v2-share-close').addEventListener('click', () => $('#v2-share-modal').classList.add('hidden'));
 $('#v2-share-modal').addEventListener('click', (e) => {
   if (e.target.id === 'v2-share-modal') $('#v2-share-modal').classList.add('hidden');
