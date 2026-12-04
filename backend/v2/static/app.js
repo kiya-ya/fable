@@ -530,3 +530,13 @@ startPageProgress();
 if (document.readyState === 'complete') finishPageProgress();
 else window.addEventListener('load', finishPageProgress, { once: true });
 setTimeout(finishPageProgress, 1600);
+
+if (document.documentElement.classList.contains('embedded') && window.parent !== window) {
+  const sendContentHeight = () => {
+    const height = Math.max(document.body.scrollHeight, document.documentElement.scrollHeight);
+    window.parent.postMessage({ type: 'trainer-content-height', height }, '*');
+  };
+  if (window.ResizeObserver) new ResizeObserver(sendContentHeight).observe(document.body);
+  window.addEventListener('load', sendContentHeight, { once: true });
+  sendContentHeight();
+}
