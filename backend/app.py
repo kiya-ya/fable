@@ -464,11 +464,30 @@ def _fetch_nickname_by_uid(uid):
     return (r.get('nickname') or '').strip(), (r.get('schedule_hall') or r.get('auth_hall') or '').strip()
 
 
+def _platform_qualifications(uid):
+    from qualification_crawler import query_qualifications
+    return query_qualifications(uid)
+
+
+def _merge_platform_qualifications(conn, tr, platform):
+    """只补充平台已通过的资质，不撤销人工授权或已有角色。"""
+    sister = bool(tr['sister_qualified'] or tr['role'] == 'sister'
+                  or platform.get('sister', {}).get('approved'))
+    trainer = bool(tr['trainer_qualified'] or tr['role'] == 'trainer'
+                   or platform.get('trainer', {}).get('approved'))
+    role = 'trainer' if trainer else 'sister' if sister else (tr['role'] or 'new')
+    if (int(sister), int(trainer), role) != (tr['sister_qualified'], tr['trainer_qualified'], tr['role']):
+        conn.execute('''UPDATE trainers SET role=?, sister_qualified=?, trainer_qualified=?,
+                       updated_at=CURRENT_TIMESTAMP WHERE id=?''',
+                     (role, int(sister), int(trainer), tr['id']))
+        conn.commit()
+    return role
+
+
 @app.post('/api/portal/login')
 def portal_login():
-    """统一账号登录：任意 UID 可登录；新人首次登录自动建档（role=new），昵称优先爬虫抓取，抓不到需手填一次"""
+    """统一登录：已建档账号校验密码；首次建档需通过兔玩 UID 与资质核验。"""
     data = request.get_json(force=True)
-    # 每次登录尝试先清除旧登录态，防止失败后沿用上一个身份
     session.pop('portal_uid', None)
     session.pop('portal_trainer_id', None)
     session.pop('portal_preview', None)
@@ -483,36 +502,63 @@ def portal_login():
 
     conn = get_db()
     tr = conn.execute("SELECT * FROM trainers WHERE uid=?", (uid,)).fetchone()
-
-    # 新人首次登录：自动建档（role=new）
     is_new_user = False
-    if not tr:
-        nick, hall = (nickname, '') if nickname else _fetch_nickname_by_uid(uid)
-        if not nick:
+    platform = None
+
+    if tr:
+        if not tr['password_hash']:
+            if password != uid[-5:]:
+                conn.close()
+                return err('初始密码为 UID 后 5 位，请输入正确的初始密码', 401)
+        elif not check_password_hash(tr['password_hash'], password):
             conn.close()
-            return jsonify({'ok': False, 'need_nickname': True,
-                            'msg': '首次登录未能自动获取昵称，请补充昵称后重试'}), 422
-        # 初始密码 = UID 后 5 位，先校验再建档
+            return err('密码错误', 401)
+        role = tr['role'] or 'new'
+        if role == 'new':
+            try:
+                platform = _platform_qualifications(uid)
+                role = _merge_platform_qualifications(conn, tr, platform)
+            except Exception:
+                role = 'new'
+    else:
         if password != uid[-5:]:
             conn.close()
             return err('初始密码为 UID 后 5 位，请输入正确的初始密码', 401)
+        platform_error = False
+        try:
+            platform = _platform_qualifications(uid)
+        except Exception:
+            platform_error = True
+
+        nick, hall = _fetch_nickname_by_uid(uid)
+        if not nick:
+            conn.close()
+            return err('未查询到该平台 UID，请确认账号是否正确', 403)
+        sister = bool((platform or {}).get('sister', {}).get('approved'))
+        trainer = bool((platform or {}).get('trainer', {}).get('approved'))
+        if nick in ('-', uid) and not (sister or trainer):
+            conn.close()
+            return err('未查询到有效的平台账号，请确认 UID 是否正确', 403)
+        if platform_error:
+            conn.close()
+            return err('兔玩资质核验暂时不可用，请稍后重试', 503)
+        if nick in ('-', uid):
+            nick = platform.get('nickname') or nickname
+        if not nick or nick in ('-', uid):
+            conn.close()
+            return jsonify({'ok': False, 'need_nickname': True,
+                            'msg': '平台 UID 已确认，请补充昵称完成建档'}), 422
+
+        role = 'trainer' if trainer else 'sister' if sister else 'new'
         cur = conn.execute(
-            "INSERT INTO trainers (uid, nickname, hall_name, role, base_slots, note) VALUES (?,?,?,?,0,'新人自动建档')",
-            (uid, nick, hall, 'new'))
+            '''INSERT INTO trainers (uid,nickname,hall_name,role,base_slots,note,sister_qualified,trainer_qualified)
+               VALUES (?,?,?,?,0,'兔玩 UID 核验建档',?,?)''',
+            (uid, nick, hall, role, int(sister), int(trainer)))
         conn.commit()
         tr = conn.execute('SELECT * FROM trainers WHERE id=?', (cur.lastrowid,)).fetchone()
         is_new_user = True
-        log_operation('portal', uid, 'auto_signup', 'new', uid, None, f'新人首次登录自动建档（{nick}）')
+        log_operation('portal', uid, 'auto_signup', role, uid, None, f'兔玩核验建档（{nick}）')
 
-    role = tr['role'] or 'trainer'
-    if not tr['password_hash']:
-        # 初始密码 = UID 后 5 位（登录后请修改密码）
-        if password != uid[-5:]:
-            conn.close()
-            return err('初始密码为 UID 后 5 位，请输入正确的初始密码', 401)
-    elif not check_password_hash(tr['password_hash'], password):
-        conn.close()
-        return err('密码错误', 401)
     conn.close()
     session.pop('portal_code', None)
     session['portal_uid'] = uid

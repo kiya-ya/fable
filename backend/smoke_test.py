@@ -595,13 +595,57 @@ check('自助绑定被保护期门槛拦截 422', r.status_code == 422 and r.jso
 cap = requests.get(f'{B}/api/portal/captcha').json()['code']
 r = requests.post(f'{B}/api/portal/login', json={'uid': '80001', 'code': cap, 'password': 'x'})
 check('未知 UID 密码错误拒绝 401（统一账号后不再 403）', r.status_code in (401, 422), f'got {r.status_code}')
-# 统一账号：未知 UID + 正确初始密码 + 手填昵称 → 自动建档新人
-r = requests.post(f'{B}/api/portal/login', json={'uid': '80001', 'password': '80001', 'nickname': '测试新人80001'})
-check('新人首次登录自动建档 role=new', r.ok and r.json().get('role') == 'new' and r.json().get('is_new_user'), r.text)
-r = requests.get(f'{B}/api/portal/me')
-check('新人 portal/me 返回 role=new 且无名额面板', r.ok and r.json().get('role') == 'new' and r.json().get('slots') is None, r.text)
-r = requests.post(f'{B}/api/portal/bind', json={'trainee_uid': '90001'})
+# 兔玩登录核验使用 Flask test client + mock，避免外部平台状态影响回归结果
+from unittest.mock import patch
+os.environ['TRAINER_DISABLE_BACKGROUND'] = '1'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import app as portal_app
+
+portal_client = portal_app.app.test_client()
+
+def platform_qualifications(sister=False, trainer=False):
+    return {'nickname': '平台测试新人', 'source': 'mock',
+            'sister': {'approved': sister}, 'trainer': {'approved': trainer}}
+
+with patch('app._platform_qualifications', return_value=platform_qualifications()), \
+     patch('app._fetch_nickname_by_uid', return_value=(None, None)):
+    r = portal_client.post('/api/portal/login', json={'uid': '80002', 'password': '80002', 'nickname': '无效账号'})
+check('未查询到平台 UID 拒绝自动建档', r.status_code == 403, r.text)
+check('无效 UID 不写入账号档案', db_one("SELECT COUNT(*) FROM trainers WHERE uid='80002'")[0] == 0)
+with patch('app._platform_qualifications', return_value=platform_qualifications()), \
+     patch('app._fetch_nickname_by_uid', return_value=('-', '')):
+    r = portal_client.post('/api/portal/login', json={'uid': '80005', 'password': '80005', 'nickname': '占位账号'})
+check('占位昵称且无资质的 UID 不能补昵称建档', r.status_code == 403
+      and db_one("SELECT COUNT(*) FROM trainers WHERE uid='80005'")[0] == 0, r.text)
+with patch('app._platform_qualifications', side_effect=RuntimeError('平台无该 UID')), \
+     patch('app._fetch_nickname_by_uid', return_value=(None, None)):
+    r = portal_client.post('/api/portal/login', json={'uid': '80002', 'password': '80002'})
+check('资质接口异常时仍优先识别无效 UID', r.status_code == 403, r.text)
+with patch('app._platform_qualifications', side_effect=RuntimeError('平台暂时不可用')), \
+     patch('app._fetch_nickname_by_uid', return_value=('真实测试账号', '测试大厅')):
+    r = portal_client.post('/api/portal/login', json={'uid': '80004', 'password': '80004'})
+check('真实 UID 遇资质服务异常不降级建档', r.status_code == 503
+      and db_one("SELECT COUNT(*) FROM trainers WHERE uid='80004'")[0] == 0, r.text)
+
+with patch('app._platform_qualifications', return_value=platform_qualifications()), \
+     patch('app._fetch_nickname_by_uid', return_value=('测试新人80001', '测试大厅')):
+    r = portal_client.post('/api/portal/login', json={'uid': '80001', 'password': '80001'})
+check('平台 UID 确认后自动建档新人', r.status_code == 200 and r.get_json().get('role') == 'new' and r.get_json().get('is_new_user'), r.text)
+r = portal_client.get('/api/portal/me')
+check('新人 portal/me 返回 role=new 且无名额面板', r.status_code == 200 and r.get_json().get('role') == 'new' and r.get_json().get('slots') is None, r.text)
+r = portal_client.post('/api/portal/bind', json={'trainee_uid': '90001'})
 check('新人无权绑定（401）', r.status_code == 401, f'got {r.status_code}')
+with patch('app._platform_qualifications', return_value=platform_qualifications(sister=True)), \
+     patch('app._fetch_nickname_by_uid', side_effect=AssertionError('已有账号不应重复查询 UID')):
+    r = portal_client.post('/api/portal/login', json={'uid': '80001', 'password': '80001'})
+check('已有新人识别兔玩姐妹团资质', r.status_code == 200 and r.get_json().get('role') == 'sister'
+      and db_one("SELECT sister_qualified FROM trainers WHERE uid='80001'")[0] == 1, r.text)
+with patch('app._platform_qualifications', return_value=platform_qualifications(trainer=True)), \
+     patch('app._fetch_nickname_by_uid', return_value=('平台培训师', '测试大厅')):
+    r = portal_client.post('/api/portal/login', json={'uid': '80003', 'password': '80003'})
+check('首次登录识别兔玩培训师资质', r.status_code == 200 and r.get_json().get('role') == 'trainer'
+      and db_one("SELECT trainer_qualified FROM trainers WHERE uid='80003'")[0] == 1, r.text)
+db_exec("DELETE FROM trainers WHERE uid='80003'")
 r = requests.post(f'{B}/api/admin/qualifications/manual', json={'uid': '80001', 'nickname': '测试新人80001', 'sister': True, 'trainer': False})
 check('手动开通姐妹团资质', r.ok and r.json()['role'] == 'sister' and r.json()['sister_qualified'] == 1, r.text)
 luna_base = requests.get(f'{B}/api/client-config').json()['exam_url']
