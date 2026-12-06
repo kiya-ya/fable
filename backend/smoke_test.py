@@ -646,6 +646,22 @@ with patch('app._platform_qualifications', return_value=platform_qualifications(
 check('首次登录识别兔玩培训师资质', r.status_code == 200 and r.get_json().get('role') == 'trainer'
       and db_one("SELECT trainer_qualified FROM trainers WHERE uid='80003'")[0] == 1, r.text)
 db_exec("DELETE FROM trainers WHERE uid='80003'")
+from werkzeug.security import generate_password_hash
+db_exec("DELETE FROM trainers WHERE uid='80006'")
+db_exec("INSERT INTO trainers (uid,nickname,role,base_slots,sister_qualified,trainer_qualified,password_hash) VALUES ('80006','双资质同步测试','trainer',2,0,1,?)",
+        (generate_password_hash('test-v2'),))
+with patch('app._platform_qualifications', return_value=platform_qualifications(sister=True, trainer=True)), \
+     patch('app._luna_api', return_value={'success': True}) as sync_mock:
+    r = portal_client.post('/api/portal/login', json={'uid': '80006', 'password': 'test-v2'})
+check('已有培训师登录时补齐姐妹团资质', r.status_code == 200
+      and r.get_json().get('sister_qualified') == 1
+      and db_one("SELECT sister_qualified FROM trainers WHERE uid='80006'")[0] == 1, r.text)
+sync_call = sync_mock.call_args
+check('识别资质后同步学习系统', bool(sync_call)
+      and sync_call.args[0] == '/api/admin/qualification-grants'
+      and sync_call.args[2] == {'uid': '80006', 'sister': True, 'trainer': True},
+      str(sync_call))
+db_exec("DELETE FROM trainers WHERE uid='80006'")
 r = requests.post(f'{B}/api/admin/qualifications/manual', json={'uid': '80001', 'nickname': '测试新人80001', 'sister': True, 'trainer': False})
 check('手动开通姐妹团资质', r.ok and r.json()['role'] == 'sister' and r.json()['sister_qualified'] == 1, r.text)
 luna_base = requests.get(f'{B}/api/client-config').json()['exam_url']

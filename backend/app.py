@@ -484,6 +484,25 @@ def _merge_platform_qualifications(conn, tr, platform):
     return role
 
 
+def _sync_luna_qualifications(uid, tr, platform):
+    """将本系统确认的有效资质同步到学习系统，同步失败不影响已有账号登录。"""
+    sister = bool(tr['sister_qualified'] or tr['role'] == 'sister'
+                  or (platform or {}).get('sister', {}).get('approved'))
+    trainer = bool(tr['trainer_qualified'] or tr['role'] == 'trainer'
+                   or (platform or {}).get('trainer', {}).get('approved'))
+    if not (sister or trainer):
+        return sister, trainer
+    try:
+        result = _luna_api('/api/admin/qualification-grants', 'POST', {
+            'uid': uid, 'sister': sister, 'trainer': trainer,
+        })
+        if not result.get('success'):
+            print(f'[Qualification-Sync] UID={uid} 同步失败: {result.get("error") or "未知错误"}')
+    except Exception as exc:
+        print(f'[Qualification-Sync] UID={uid} 暂时失败: {type(exc).__name__}')
+    return sister, trainer
+
+
 @app.post('/api/portal/login')
 def portal_login():
     """统一登录：已建档账号校验密码；首次建档需通过兔玩 UID 与资质核验。"""
@@ -514,12 +533,11 @@ def portal_login():
             conn.close()
             return err('密码错误', 401)
         role = tr['role'] or 'new'
-        if role == 'new':
-            try:
-                platform = _platform_qualifications(uid)
-                role = _merge_platform_qualifications(conn, tr, platform)
-            except Exception:
-                role = 'new'
+        try:
+            platform = _platform_qualifications(uid)
+            role = _merge_platform_qualifications(conn, tr, platform)
+        except Exception:
+            pass
     else:
         if password != uid[-5:]:
             conn.close()
@@ -559,11 +577,14 @@ def portal_login():
         is_new_user = True
         log_operation('portal', uid, 'auto_signup', role, uid, None, f'兔玩核验建档（{nick}）')
 
+    sister, trainer = _sync_luna_qualifications(uid, tr, platform)
     conn.close()
     session.pop('portal_code', None)
     session['portal_uid'] = uid
     session['portal_trainer_id'] = tr['id']
-    return ok({'uid': uid, 'nickname': tr['nickname'], 'role': role, 'is_new_user': is_new_user})
+    return ok({'uid': uid, 'nickname': tr['nickname'], 'role': role,
+               'sister_qualified': int(sister), 'trainer_qualified': int(trainer),
+               'is_new_user': is_new_user})
 
 
 @app.post('/api/binding/login')
