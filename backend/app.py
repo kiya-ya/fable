@@ -2983,6 +2983,15 @@ def collect_reward_rows(bind_type, date_text):
         if i:
             time.sleep(0.6)
         item = _reward_row(b)
+        side_label = '姐姐' if bind_type == 'sister' else '培训师'
+        conn = get_db()
+        stored_retained = side_retained(conn, b['side_uid'])
+        conn.close()
+        if stored_retained == 0:
+            item['error'] = f'{side_label}未留存，暂停发放'
+            errors.append(f"{b['trainee_nickname']}({b['trainee_uid']}): {item['error']}")
+            rows.append(item)
+            continue
         try:
             cur = crawler.query(b['trainee_uid'], 'game', *this_range)
             last = crawler.query(b['trainee_uid'], 'game', *last_range)
@@ -3014,20 +3023,24 @@ def collect_reward_rows(bind_type, date_text):
             rows.append(item)
             continue
 
-        side_ok = True
         sc = side_cache.get(b['side_uid'])
         if sc and sc.get('found'):
             conn = get_db()
             record_trainee_query(conn, b['side_uid'], sc, side=True)
             conn.close()
-            side_ok = judge_side_retained(sc) is not False
         level = (cur.get('week_level') or '').strip() if cur.get('found') else ''
         tasks = int(last.get('daily_task_count') or 0) if last.get('found') else 0
         revenue = float(last.get('week_revenue') or 0) if last.get('found') else 0
         hall = (cur.get('schedule_hall') or cur.get('auth_hall')
                 or last.get('schedule_hall') or last.get('auth_hall') or b['hall_name'] or '')
         item.update({'level': level, 'tasks': tasks, 'revenue': revenue, 'hall': hall})
-        if side_ok:
+        if not sc or not sc.get('found'):
+            item['error'] = f'{side_label}留存信息未确认，暂停发放'
+            errors.append(f"{b['trainee_nickname']}({b['trainee_uid']}): {item['error']}")
+        elif judge_side_retained(sc) is False:
+            item['error'] = f'{side_label}未留存，暂停发放'
+            errors.append(f"{b['trainee_nickname']}({b['trainee_uid']}): {item['error']}")
+        else:
             item['task_reward'] = TASK_REWARD_AMOUNT if tasks >= TASK_REWARD_MIN and level_rank(level) >= 1 else '无'
             item['level_reward'] = LEVEL_REWARD.get(level, '无')
         rows.append(item)
@@ -3076,6 +3089,69 @@ def _edited_reward_row(row, allowed_ids):
     }
 
 
+def _save_reward_draft(bind_type, date_text, rows):
+    allowed_ids = {b['id'] for b in _reward_bindings(bind_type)}
+    clean_rows = []
+    for row in rows:
+        clean = _edited_reward_row(row, allowed_ids)
+        clean['error'] = str(row.get('error') or '')
+        clean_rows.append(clean)
+    conn = get_db()
+    conn.execute('''INSERT INTO reward_preview_drafts (bind_type,date_text,rows_json,updated_at)
+                    VALUES (?,?,?,CURRENT_TIMESTAMP)
+                    ON CONFLICT(bind_type,date_text) DO UPDATE SET
+                    rows_json=excluded.rows_json, updated_at=CURRENT_TIMESTAMP''',
+                 (bind_type, date_text, json.dumps(clean_rows, ensure_ascii=False)))
+    conn.commit()
+    conn.close()
+
+
+def _reward_draft_response(bind_type, date_text=''):
+    conn = get_db()
+    if date_text and bind_type:
+        row = conn.execute('SELECT * FROM reward_preview_drafts WHERE bind_type=? AND date_text=?',
+                           (bind_type, date_text)).fetchone()
+    elif bind_type:
+        row = conn.execute('''SELECT * FROM reward_preview_drafts WHERE bind_type=?
+                              ORDER BY updated_at DESC LIMIT 1''', (bind_type,)).fetchone()
+    else:
+        row = conn.execute('SELECT * FROM reward_preview_drafts ORDER BY updated_at DESC LIMIT 1').fetchone()
+    conn.close()
+    if not row:
+        return ok({'items': [], 'errors': [], 'date': date_text, 'total': 0, 'failed': 0, 'draft': False})
+    rows = json.loads(row['rows_json'])
+    errors = [item['error'] for item in rows if item.get('error')]
+    return ok({'items': rows, 'errors': errors, 'date': row['date_text'],
+               'bind_type': row['bind_type'], 'total': len(rows), 'failed': len(errors),
+               'draft': True, 'updated_at': row['updated_at']})
+
+
+@app.get('/api/rewards/draft')
+def reward_draft():
+    bind_type = request.args.get('bind_type', '')
+    if bind_type and bind_type not in BIND_TYPES:
+        return err('bind_type 必须是 trainer / sister')
+    return _reward_draft_response(bind_type, request.args.get('date', '').strip())
+
+
+@app.put('/api/rewards/draft')
+def reward_draft_save():
+    data = request.get_json(force=True, silent=True) or {}
+    bind_type = data.get('bind_type', 'trainer')
+    date_text = str(data.get('date', '')).strip()
+    if bind_type not in BIND_TYPES:
+        return err('bind_type 必须是 trainer / sister')
+    try:
+        datetime.strptime(date_text, '%Y-%m-%d')
+        rows = data.get('rows') or []
+        if not isinstance(rows, list):
+            raise ValueError('草稿行格式不正确')
+        _save_reward_draft(bind_type, date_text, rows)
+    except (TypeError, ValueError) as exc:
+        return err(str(exc) or 'date 格式应为 YYYY-MM-DD')
+    return _reward_draft_response(bind_type, date_text)
+
+
 @app.post('/api/rewards/preview')
 @serialized_query
 def preview_rewards():
@@ -3088,6 +3164,7 @@ def preview_rewards():
         rows, errors, d = collect_reward_rows(bind_type, date_text)
     except ValueError:
         return err('date 格式应为 YYYY-MM-DD')
+    _save_reward_draft(bind_type, d.strftime('%Y-%m-%d'), rows)
     return ok({'items': rows, 'errors': errors, 'date': d.strftime('%Y-%m-%d'),
                'total': len(rows), 'failed': len(errors)})
 
@@ -3106,6 +3183,8 @@ def export_rewards():
         return err('date 格式应为 YYYY-MM-DD')
     edited = 'rows' in data
     if edited:
+        if any(str(row.get('error') or '').strip() for row in data['rows']):
+            return err('存在留存未通过或查询失败的记录，请核对并移出后再导出')
         allowed_ids = {b['id'] for b in _reward_bindings(bind_type)}
         try:
             rows = [_edited_reward_row(row, allowed_ids) for row in data['rows']]
@@ -3148,6 +3227,11 @@ def export_rewards():
     if errors:
         resp.headers['X-Export-Errors'] = '; '.join(errors)[:500]
     if edited:
+        conn = get_db()
+        conn.execute('DELETE FROM reward_preview_drafts WHERE bind_type=? AND date_text=?',
+                     (bind_type, date_text))
+        conn.commit()
+        conn.close()
         log_operation('admin', None, 'reward_export_edited', bind_type, None, None,
                       f'导出预览编辑后的奖励表：{len(rows)} 条，日期 {date_text}')
     return resp

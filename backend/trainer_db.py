@@ -72,6 +72,14 @@ CREATE TABLE IF NOT EXISTS reward_grants (
     UNIQUE(binding_id, reward_key)
 );
 
+CREATE TABLE IF NOT EXISTS reward_preview_drafts (
+    bind_type TEXT NOT NULL,
+    date_text TEXT NOT NULL,
+    rows_json TEXT NOT NULL,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (bind_type, date_text)
+);
+
 CREATE TABLE IF NOT EXISTS home_banners (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     title TEXT NOT NULL,

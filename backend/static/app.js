@@ -1366,16 +1366,53 @@ $('#exp-date').value = new Date().toLocaleDateString('sv-SE');  // 本地 YYYY-M
 let rewardPreviewRows = [];
 let rewardPreviewType = 'trainer';
 let rewardPreviewDate = '';
+let rewardDraftSaveChain = Promise.resolve();
 
-function renderRewardPreview() {
+function queueRewardDraftSave() {
+  const payload = { bind_type: rewardPreviewType, date: rewardPreviewDate, rows: rewardPreviewRows };
+  $('#reward-preview-status').textContent = '正在保存草稿…';
+  rewardDraftSaveChain = rewardDraftSaveChain.then(async () => {
+    try {
+      const resp = await fetch('/api/rewards/draft', {
+        method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+      });
+      const data = await resp.json().catch(() => ({}));
+      if (!resp.ok) throw new Error(data.msg || '草稿保存失败');
+      $('#reward-preview-status').textContent = `草稿已保存 · 共 ${rewardPreviewRows.length} 条，关闭后仍可继续核对`;
+    } catch (error) {
+      $('#reward-preview-status').textContent = `草稿保存失败：${error.message}`;
+    }
+  });
+}
+
+function renderRewardPreview(saveDraft = true) {
   const side = rewardPreviewType === 'sister' ? '姐姐' : '培训师';
   $('#reward-preview-title').textContent = `${side}奖励预览 · ${rewardPreviewDate}`;
   $('#reward-preview-table thead').innerHTML = `<tr><th>${side}UID</th><th>${side}昵称</th><th>妹妹UID</th><th>妹妹昵称</th><th>所属大厅</th><th>完成任务次数</th><th>任务奖励</th><th>礼物流水</th><th>牌子</th><th>等级奖励</th><th>操作</th></tr>`;
   const fields = ['side_uid', 'side_nickname', 'trainee_uid', 'trainee_nickname', 'hall', 'tasks', 'task_reward', 'revenue', 'level', 'level_reward'];
   $('#reward-preview-tbody').innerHTML = rewardPreviewRows.map((row, index) => `<tr class="${row.error ? 'reward-preview-error-row' : ''}">${fields.map(field => `<td><input class="reward-preview-input" data-index="${index}" data-field="${field}" value="${esc(row[field])}">${field === 'level' && row.error ? `<div class="reward-preview-error">${esc(row.error)}</div>` : ''}</td>`).join('')}<td><button type="button" class="btn small danger" data-remove="${index}">移出</button></td></tr>`).join('') || '<tr><td colspan="11" class="empty">本次没有可导出的记录</td></tr>';
   const failed = rewardPreviewRows.filter(row => row.error).length;
-  $('#reward-preview-status').textContent = `共 ${rewardPreviewRows.length} 条${failed ? `，${failed} 条查询失败，请核对后再导出` : '，请核对后导出'}`;
+  $('#reward-preview-status').textContent = `共 ${rewardPreviewRows.length} 条${failed ? `，${failed} 条校验未通过，请移出后导出` : '，请核对后导出'}`;
   $('#reward-preview-export').disabled = !rewardPreviewRows.length;
+  if (saveDraft) queueRewardDraftSave();
+}
+
+function openRewardDraft(data, showModal = true) {
+  rewardPreviewRows = data.items || [];
+  rewardPreviewType = data.bind_type || rewardPreviewType;
+  rewardPreviewDate = data.date || rewardPreviewDate;
+  renderRewardPreview(false);
+  if (showModal) $('#reward-preview-modal').classList.remove('hidden');
+}
+
+async function loadLatestRewardDraft(showModal = false) {
+  try {
+    const resp = await fetch('/api/rewards/draft');
+    const data = await resp.json().catch(() => ({}));
+    if (!resp.ok || !data.draft) return;
+    if (showModal) openRewardDraft(data, true);
+    $('#exp-status').textContent = `最近草稿：${data.date}，共 ${data.total} 条${data.failed ? `，${data.failed} 条校验未通过` : ''}，可继续核对`;
+  } catch (error) { /* 页面打开时不强制提示草稿读取失败 */ }
 }
 
 async function exportRewards(bindType, btn) {
@@ -1392,12 +1429,9 @@ async function exportRewards(bindType, btn) {
     });
     const data = await resp.json().catch(() => ({}));
     if (!resp.ok) throw new Error(data.msg || `预览失败 (${resp.status})`);
-    rewardPreviewRows = data.items || [];
     rewardPreviewType = bindType;
-    rewardPreviewDate = data.date || date;
-    renderRewardPreview();
-    $('#reward-preview-modal').classList.remove('hidden');
-    $('#exp-status').textContent = `预览已生成：${data.total} 条${data.failed ? `，${data.failed} 条查询失败` : ''}`;
+    openRewardDraft(data, true);
+    $('#exp-status').textContent = `预览已生成并保存草稿：${data.total} 条${data.failed ? `，${data.failed} 条查询失败` : ''}`;
   } catch (e) {
     $('#exp-status').textContent = '';
     toast(e.message, true);
@@ -1434,7 +1468,8 @@ async function exportRewardPreview() {
     URL.revokeObjectURL(link.href);
     $('#reward-preview-modal').classList.add('hidden');
     $('#exp-status').textContent = `已按修改后的预览导出：${filename}`;
-    toast('导出成功');
+    rewardPreviewRows = [];
+    toast('导出成功，草稿已清除');
   } catch (e) {
     toast(e.message, true);
   } finally {
@@ -1447,6 +1482,7 @@ $('#reward-preview-tbody').addEventListener('input', event => {
   const input = event.target.closest('input[data-field]');
   if (!input) return;
   rewardPreviewRows[Number(input.dataset.index)][input.dataset.field] = input.value;
+  queueRewardDraftSave();
 });
 $('#reward-preview-tbody').addEventListener('click', event => {
   const btn = event.target.closest('button[data-remove]');
@@ -1455,9 +1491,10 @@ $('#reward-preview-tbody').addEventListener('click', event => {
   renderRewardPreview();
 });
 $('#reward-preview-export').addEventListener('click', exportRewardPreview);
-
+$('#exp-draft').addEventListener('click', () => loadLatestRewardDraft(true));
 $('#exp-trainer').addEventListener('click', (e) => exportRewards('trainer', e.target));
 $('#exp-sister').addEventListener('click', (e) => exportRewards('sister', e.target));
+loadLatestRewardDraft(false);
 
 // 「奖励已发放」：窗口内绑定剩余周数-1，待发放奖励全部标记已发（未开始的不动）
 $('#exp-grant-week').addEventListener('click', async (e) => {

@@ -560,6 +560,55 @@ if r.ok:
     values = [edited_wb.active.cell(5, column).value for column in range(1, 11)]
     check('导出保留修改后的昵称金额任务和流水', values == [90001, '修改后培训师', 80001, '修改后妹妹', '修改后大厅', 9, 99.9, 1234.5, '金牌', 88.8], str(values))
     edited_wb.close()
+
+from unittest.mock import patch
+os.environ['TRAINER_DISABLE_BACKGROUND'] = '1'
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import app as portal_app
+portal_client = portal_app.app.test_client()
+with portal_client.session_transaction() as sess:
+    sess['admin'] = True
+r = portal_client.put('/api/rewards/draft', json={'bind_type': 'trainer', 'date': '2026-10-05', 'rows': [edited_row]})
+check('奖励预览草稿保存到数据库', r.status_code == 200 and r.get_json()['total'] == 1, r.text)
+r = portal_client.get('/api/rewards/draft')
+check('关闭后重新打开可恢复草稿', r.status_code == 200 and r.get_json()['draft']
+      and r.get_json()['items'][0]['hall'] == '修改后大厅', r.text)
+r = portal_client.post('/api/export/rewards', json={'bind_type': 'trainer', 'date': '2026-10-05', 'rows': [edited_row]})
+check('草稿导出成功', r.status_code == 200 and r.data[:2] == b'PK')
+r = portal_client.get('/api/rewards/draft')
+check('成功导出后自动清除草稿', r.status_code == 200 and not r.get_json()['draft'], r.text)
+blocked_row = {**edited_row, 'error': '培训师未留存，暂停发放'}
+r = portal_client.post('/api/export/rewards', json={'bind_type': 'trainer', 'date': '2026-10-05', 'rows': [blocked_row]})
+check('留存未通过的预览行禁止导出', r.status_code == 400, r.text)
+
+reward_binding_stub = {'id': 999001, 'side_uid': '999001', 'side_nickname': '未留存培训师',
+                       'trainee_uid': '999002', 'trainee_nickname': '留存妹妹', 'hall_name': '测试大厅'}
+class RewardCrawlerStub:
+    def __init__(self, side_result):
+        self.side_result = side_result
+    def query(self, uid, captain_type, date_start, date_end):
+        if uid == '999001':
+            return self.side_result
+        return {'found': True, 'week_level': '金牌', 'daily_task_count': 8,
+                'week_revenue': 1200, 'schedule_hall': '测试大厅', 'auth_hall': ''}
+
+with patch('app._reward_bindings', return_value=[reward_binding_stub]), \
+     patch('app.UIDCrawler', return_value=RewardCrawlerStub({'found': False})):
+    items, _, _ = portal_app.collect_reward_rows('trainer', '2026-10-05')
+check('姐姐查询失败时不再默认放行', items[0]['error'].endswith('留存信息未确认，暂停发放')
+      and items[0]['task_reward'] == '无' and items[0]['level_reward'] == '无', str(items[0]))
+with patch('app._reward_bindings', return_value=[reward_binding_stub]), \
+     patch('app.UIDCrawler', return_value=RewardCrawlerStub(
+         {'found': True, 'schedule_hall': '', 'auth_hall': '', 'week_level': ''})):
+    items, _, _ = portal_app.collect_reward_rows('trainer', '2026-10-05')
+check('姐姐明确未留存时暂停奖励', items[0]['error'] == '培训师未留存，暂停发放', str(items[0]))
+with patch('app._reward_bindings', return_value=[reward_binding_stub]), \
+     patch('app.UIDCrawler', return_value=RewardCrawlerStub(
+         {'found': True, 'schedule_hall': '测试大厅', 'auth_hall': '', 'week_level': '金牌'})):
+    items, _, _ = portal_app.collect_reward_rows('trainer', '2026-10-05')
+check('历史未留存记录也会拦截导出', items[0]['error'] == '培训师未留存，暂停发放', str(items[0]))
+db_exec("DELETE FROM trainee_level_monthly WHERE trainee_uid='999001'")
+
 r = requests.post(f'{B}/api/export/rewards', json={'bind_type': 'trainer', 'date': '2026-10-05', 'rows': [edited_row, edited_row]})
 check('奖励预览同一绑定重复导出 400', r.status_code == 400, f'got {r.status_code}')
 db_exec('UPDATE bindings SET unbound_at=CURRENT_TIMESTAMP WHERE id=?', (edited_bid,))
@@ -766,7 +815,8 @@ pg = r.json()['post_graduation']
 check('毕业后指标包含首次毕业人数与周数据覆盖', pg['total'] >= 1 and pg['tracked_total'] >= 1, str(pg))
 check('毕业第1周排档>0 计留存且流水≥1344 计达标',
       pg['week1']['retained'] >= 1 and pg['production_week1']['achieved'] >= 1, str(pg))
-check('未同步的毕业第4周不计入分母', pg['week4']['rate'] is None and pg['week4']['missing'] >= 1, str(pg['week4']))
+check('未同步的毕业第4周不计入分母', pg['week4']['missing'] >= 1
+      and pg['week4']['tracked'] == pg['week4']['cohort'] - pg['week4']['missing'], str(pg['week4']))
 # 本周一刚毕业的妹妹已进入毕业后第1周，不能等到下周才形成样本
 current_grad_day = (datetime.now() + timedelta(hours=8)).date()
 current_grad_day -= timedelta(days=current_grad_day.weekday())

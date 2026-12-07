@@ -376,3 +376,17 @@ header { height: auto; min-height: 64px; padding-top: 5px; padding-bottom: 5px; 
 .uq-ecology summary { display: flex; min-height: 44px; align-items: center; gap: 10px; cursor: pointer; }
 .uq-ecology summary .muted { margin-left: auto; }
 .uq-ecology table { margin-bottom: 10px; }
+
+#reward-preview-modal .modal.xwide {
+  width: 96vw;
+  max-width: 1600px;
+  max-height: 92vh;
+  padding: 26px 30px;
+}
+#reward-preview-modal .modal-actions { position: sticky; bottom: 0; padding-top: 12px; background: #fff; }
+#reward-preview-table th, #reward-preview-table td { padding: 10px 12px; }
+#reward-preview-table .reward-preview-input { min-height: 36px; }
+#reward-preview-modal .reward-preview-error { max-width: 240px; line-height: 1.5; }
+@media (max-width: 768px) {
+  #reward-preview-modal .modal.xwide { width: 96vw; max-width: 96vw; padding: 16px; }
+}

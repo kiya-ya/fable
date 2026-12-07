@@ -191,6 +191,7 @@
         </label>
         <button id="exp-trainer" class="btn primary">预览培训师奖励</button>
         <button id="exp-sister" class="btn">预览三胎奖励</button>
+        <button id="exp-draft" class="btn">打开最近草稿</button>
         <button id="exp-grant-week" class="btn">奖励已发放</button>
       </div>
       <div id="exp-status" class="muted" style="margin-top:6px"></div>
@@ -428,7 +429,7 @@
       <h3 id="reward-preview-title">奖励预览</h3>
       <button class="btn small" data-close="reward-preview-modal" type="button">关闭</button>
     </div>
-    <div class="muted" style="margin-bottom:10px">可直接修改昵称、UID、大厅、任务、流水、牌子和奖励；无奖励请填“无”。删除行只影响本次导出，不解除绑定。</div>
+    <div class="muted" style="margin-bottom:10px">可直接修改昵称、UID、大厅、任务、流水、牌子和奖励；无奖励请填“无”。修改会自动保存草稿，关闭后可继续核对。移出记录只影响本次导出，不解除绑定。</div>
     <div id="reward-preview-status" style="margin-bottom:10px"></div>
     <div style="overflow-x:auto">
       <table id="reward-preview-table" style="min-width:1320px">
@@ -437,7 +438,7 @@
       </table>
     </div>
     <div class="modal-actions">
-      <button class="btn" data-close="reward-preview-modal" type="button">取消</button>
+      <button class="btn" data-close="reward-preview-modal" type="button">保存并关闭</button>
       <button id="reward-preview-export" class="btn primary" type="button">导出当前预览 XLSX</button>
     </div>
   </div>
